@@ -33,7 +33,7 @@ const LookupSchema = z.object({
         addresses: z
           .array(
             z.object({
-              street: z.string(),
+              street: z.string().nullish(), // missing on some parcels in a radius search
               house: z.number().nullish(),
               suffix: z.string().nullish(),
               lat: z.number().nullish(),
@@ -83,7 +83,7 @@ async function lookup(city: City, query: Record<string, string | number>) {
     // suspect when the point is an unreliable one.
     const inCity = identity.settlement?.code === city.code;
     return (identity.addresses ?? []).flatMap((a) =>
-      a.house != null && a.lat != null && a.lon != null
+      a.street != null && a.house != null && a.lat != null && a.lon != null
         ? [{
             street: a.street,
             house: a.house,
