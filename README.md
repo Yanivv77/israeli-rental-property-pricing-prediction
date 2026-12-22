@@ -43,7 +43,6 @@ The report shows its work, so a reader can check it:
 
 An illustration of the real flow, 19 seconds long. The sales, figures and Gemini text come from an actual
 report. The screens are redrawn and simplified with [Stageshow](https://github.com/benjitaylor/skills/tree/main/stageshow).
-[Download the MP4](docs/video/how-it-works.mp4?raw=true).
 
 ```
 address
