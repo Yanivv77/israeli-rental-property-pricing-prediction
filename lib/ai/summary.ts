@@ -4,90 +4,83 @@ import { GoogleGenAI } from "@google/genai";
 import { getCachedSummary, storeSummary } from "@/lib/cache/deals-cache";
 import { CBS_RENT, type RentEstimate } from "@/lib/rent/cbs";
 import { FAIR_TOLERANCE } from "@/lib/stats/valuation";
-import { CONDITION_LABELS, type Subject, type ValuationStats } from "@/types/property";
+import {
+  CONDITION_LABELS,
+  type Confidence,
+  type Subject,
+  type ValuationStats,
+} from "@/types/property";
 
 /**
- * Gemini writes a human Hebrew explanation of the already-computed numbers.
- * The model only narrates `stats` — it never computes, alters, or invents a
- * value, and never decides which deals are relevant. Every figure it sees was
- * produced in lib/stats. Node runtime.
+ * The Hebrew explanation of the already-computed numbers. Code writes the
+ * sentences and Gemini joins them into a paragraph — it never computes, alters,
+ * or invents a value. Every figure was produced in lib/stats. Node runtime.
  */
 const MODEL = process.env.GEMINI_MODEL ?? "gemini-flash-lite-latest";
 
-const SYSTEM = `אתה אנליסט נדל"ן ישראלי שמסביר ללקוח הערכת שווי שכבר חושבה במלואה.
-חוקי ברזל — אין לעבור עליהם בשום מצב:
-1. אסור לבצע חישוב כלשהו: לא חיבור, לא חיסור, לא כפל, לא חילוק ולא חישוב אחוזים. כל המספרים והאחוזים כבר חושבו עבורך.
-2. כשאתה מזכיר מספר או אחוז — העתק אותו מילה במילה מהנתונים שסופקו. אסור לכתוב מספר או אחוז שאינו מופיע ברשימה.
-3. תפקידך להסביר במילים בלבד מה השווי המוערך ומה רמת הביטחון של ההערכה. אם מופיעה ברשימה "מסקנת המערכת", הסבר גם איך המחיר המבוקש ביחס לשווי המוערך. אם היא לא מופיעה, אל תשווה למחיר מבוקש ואל תזכיר שהוא חסר. חניה, מעלית וקומה לא נכללו בחישוב: אם צוינו, כתוב שהן לא נכללו.
-4. הזכר במשפט אחד את שכר הדירה החודשי המשוער (נתון הלמ"ס) — זהו ממוצע אזורי, לא הערכה לנכס הספציפי.
-5. אסור להמליץ לקנות, למכור או לנהל משא ומתן, ואסור לתאר את המחיר כהזדמנות, מציאה, כדאי או משתלם. כתוב רק אם המחיר המבוקש גבוה, נמוך או תואם ביחס לשווי המוערך.
-6. קרא לנכס "הנכס" בלבד. אל תכתוב כתובת, רחוב, שכונה או מספר גוש.
-7. 3 עד 5 משפטים בעברית. בלי כותרות, בלי רשימות, בלי תגיות. טון מקצועי, מאוזן וברור.`;
+const SYSTEM = `אתה עורך לשון. תקבל משפטים מוכנים שמסבירים ללקוח הערכת שווי של נכס, וכל העובדות והמספרים בהם כבר סופיים.
+חבר אותם לפסקה אחת שנקראת בטבעיות. החוקים:
+1. כלול את כל העובדות, ואל תוסיף עובדה, מספר, הסבר או המלצה שאינם במשפטים.
+2. העתק כל מספר ואחוז בדיוק כפי שהוא. אסור לחשב.
+3. הישאר קרוב לניסוח המקורי. מותר לשנות סדר, לאחד משפטים קצרים ולהוסיף מילות קישור פשוטות.
+4. אסור לתאר את המחיר כהזדמנות, מציאה, כדאי או משתלם.
+5. עברית פשוטה ותקינה, 3 עד 6 משפטים, בלי כותרות ובלי רשימות.`;
 
 const nis = (n: number | null | undefined) =>
   n == null ? "לא ידוע" : "₪" + new Intl.NumberFormat("he-IL").format(Math.round(n));
 
-const CONFIDENCE_HE: Record<string, string> = {
+const CONFIDENCE_HE: Record<Confidence, string> = {
   high: "גבוהה",
   medium: "בינונית",
   low: "נמוכה",
-  insufficient: "נמוכה מאוד (מדגם קטן)",
+  insufficient: "נמוכה מאוד",
 };
 
-// Every number the model is allowed to use, pre-formatted as the exact string
-// to copy. No formulas are shown — a formula would invite the model to redo the
-// math (which it must never do). The address stays out: the text doesn't need it,
-// and the model garbled the words around it.
-function facts(stats: ValuationStats, subject: Subject, rent: RentEstimate): string {
-  const assumed = stats.areaSource !== "input";
-  const dir =
-    stats.deltaPct == null
-      ? null
-      : stats.deltaPct > FAIR_TOLERANCE
-        ? "גבוה מהשווי המוערך"
-        : stats.deltaPct < -FAIR_TOLERANCE
-          ? "נמוך מהשווי המוערך"
-          : "תואם את השווי המוערך";
+/**
+ * The explanation as finished sentences, every figure already formatted. Gemini
+ * only joins them: given loose facts it garbled Hebrew words while building the
+ * sentences. The page shows them as they are when Gemini is unavailable. The
+ * address stays out, since the text doesn't need it.
+ */
+export function explain(stats: ValuationStats, subject: Subject, rent: RentEstimate): string {
+  const { deltaPct, conditionFactor } = stats;
+  const percent = (fraction: number) => `${(Math.abs(fraction) * 100).toFixed(0)}%`;
+  const unused = [
+    subject.floor != null ? "קומה" : null,
+    subject.parking ? "חניה" : null,
+    subject.elevator ? "מעלית" : null,
+  ].filter(Boolean);
+  const asking = `המחיר המבוקש, ${nis(stats.askingPrice)},`;
+
   return [
-    assumed
-      ? `שטח: לא צוין. ההערכה היא לנכס של ${stats.area} מ"ר, השטח החציוני של נכסים${stats.areaSource === "rooms" ? " עם מספר חדרים דומה" : ""} שנמכרו בגוש. חובה לציין זאת`
-      : `שטח: ${stats.area} מ"ר`,
-    subject.rooms != null ? `חדרים: ${subject.rooms}` : null,
-    subject.floor != null ? `קומה: ${subject.floor}` : null,
-    subject.parking ? "חניה: יש" : null,
-    subject.elevator ? "מעלית: יש" : null,
-    stats.deltaPct != null ? `מחיר מבוקש: ${nis(stats.askingPrice)}` : null,
-    `מחיר חציוני למ"ר בגוש: ${nis(stats.pricePerSqmMedian)}`,
-    `שווי מוערך${assumed ? ` לנכס של ${stats.area} מ"ר` : " לנכס"}: ${nis(stats.estimatedValue)}`,
-    stats.conditionFactor !== 1 && subject.condition
-      ? `כולל התאמה למצב הנכס (${CONDITION_LABELS[subject.condition]}): ${stats.conditionFactor > 1 ? "+" : "−"}${Math.abs(Math.round((stats.conditionFactor - 1) * 100))}%`
+    stats.areaSource === "input"
+      ? `השווי המוערך של הנכס, בשטח ${stats.area} מ"ר, הוא ${nis(stats.estimatedValue)}.`
+      : `לא הוזן שטח, ולכן ההערכה היא לנכס של ${stats.area} מ"ר, השטח החציוני של נכסים${stats.areaSource === "rooms" ? " עם מספר חדרים דומה" : ""} שנמכרו בגוש. השווי המוערך של נכס כזה הוא ${nis(stats.estimatedValue)}.`,
+    (stats.compsRule
+      ? `החישוב מבוסס על ${stats.sampleSize} מכירות דומות מתוך ${stats.blockSampleSize} מכירות בגוש.`
+      : `לא נמצאו מספיק מכירות דומות, ולכן החישוב מבוסס על כל המכירות בגוש (${stats.blockSampleSize}).`) +
+      ` המחיר החציוני בהן הוא ${nis(stats.pricePerSqmMedian)} למ"ר.`,
+    conditionFactor !== 1 && subject.condition
+      ? `השווי כולל ${conditionFactor > 1 ? "תוספת" : "הפחתה"} של ${percent(conditionFactor - 1)} בגלל מצב הנכס (${CONDITION_LABELS[subject.condition]}).`
       : null,
-    stats.deltaPct != null
-      ? `אחוז הפער בין המבוקש למוערך: ${(stats.deltaPct * 100).toFixed(1)}%`
-      : null,
-    dir ? `מסקנת המערכת: המחיר המבוקש ${dir}` : null,
-    `מספר עסקאות משוות: ${stats.sampleSize}`,
-    `מספר עסקאות בגוש: ${stats.blockSampleSize}`,
-    `רמת ביטחון: ${CONFIDENCE_HE[stats.confidence] ?? stats.confidence}`,
-    `שכר דירה חודשי משוער (הלמ"ס, ${CBS_RENT.period}): ${nis(rent.monthly)}` +
-      (rent.basis === "city" ? ` (ממוצע ${rent.city})` : " (ממוצע ארצי לפי גודל)"),
+    deltaPct == null
+      ? null
+      : Math.abs(deltaPct) <= FAIR_TOLERANCE
+        ? `${asking} תואם את השווי המוערך.`
+        : `${asking} ${deltaPct > 0 ? "גבוה" : "נמוך"} ב-${percent(deltaPct)} מהשווי המוערך.`,
+    `רמת הביטחון של ההערכה ${CONFIDENCE_HE[stats.confidence]}.`,
+    unused.length ? `פרטים שהוזנו ולא נכללו בחישוב: ${unused.join(", ")}.` : null,
+    `שכר הדירה החודשי המשוער הוא ${nis(rent.monthly)}, לפי נתוני הלמ"ס (${CBS_RENT.period}). זה ממוצע ${rent.basis === "city" ? `של ${rent.city}` : "ארצי"} לפי גודל דירה, ולא הערכה לנכס עצמו.`,
   ]
     .filter(Boolean)
     .join("\n");
 }
 
-export async function generateSummary(
-  stats: ValuationStats,
-  subject: Subject,
-  rent: RentEstimate,
-): Promise<string> {
-  const question =
-    stats.deltaPct != null ? "איך המחיר המבוקש ביחס לשווי המוערך?" : "מה השווי המוערך ועל מה הוא מבוסס?";
-  const prompt = `הנתונים שכבר חושבו (השתמש אך ורק במספרים האלה, כפי שהם):\n${facts(stats, subject, rent)}\n\nכתוב הסבר קצר בעברית: ${question} הסבר במילים, בלי לחשב מספרים חדשים.`;
-
+/** Gemini's version of the sentences from {@link explain}. */
+export async function generateSummary(sentences: string): Promise<string> {
   // Content-addressed cache: the narrative is deterministic (temp 0), so an
   // identical prompt reuses the stored text and makes ZERO Gemini calls.
-  const cacheKey = createHash("sha1").update(`${MODEL}\n${SYSTEM}\n${prompt}`).digest("hex");
+  const cacheKey = createHash("sha1").update(`${MODEL}\n${SYSTEM}\n${sentences}`).digest("hex");
   const cached = await getCachedSummary(cacheKey);
   if (cached) return cached;
 
@@ -97,8 +90,8 @@ export async function generateSummary(
   const ai = new GoogleGenAI({ apiKey: key });
   const res = await ai.models.generateContent({
     model: MODEL,
-    contents: prompt,
-    config: { systemInstruction: SYSTEM, temperature: 0, maxOutputTokens: 400 },
+    contents: sentences,
+    config: { systemInstruction: SYSTEM, temperature: 0, maxOutputTokens: 600 },
   });
 
   const text = (res.text ?? "").trim();
