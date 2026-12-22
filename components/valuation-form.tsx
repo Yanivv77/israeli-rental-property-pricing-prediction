@@ -5,7 +5,7 @@ import { useTransition } from "react";
 import { Loader2, Search } from "lucide-react";
 
 /**
- * The only client component: it collects the address + (optional) subject
+ * Collects the address + (optional) subject
  * attributes and navigates to /report with them as query params. No data
  * fetching here — the report Server Component runs the whole flow server-side.
  */
@@ -67,8 +67,8 @@ export function ValuationForm() {
 
       <fieldset className="grid grid-cols-2 gap-4">
         <legend className="text-muted-foreground mb-1 text-sm">
-          פרטי הנכס (לא חובה). השווי מחושב לפי שטח, חדרים ומצב. קומה, חניה ומעלית
-          מופיעות רק בהסבר.
+          פרטי הנכס (לא חובה). השווי מחושב לפי שטח, חדרים ומצב. בלי שטח תקבלו שווי לנכס בגודל
+          אופייני לגוש. מחיר מבוקש נחוץ רק להשוואה. קומה, חניה ומעלית מופיעות רק בהסבר.
         </legend>
         {FIELDS.map((f) => (
           <div key={f.name} className="flex flex-col gap-1.5">

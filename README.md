@@ -71,6 +71,10 @@ Three layers, kept strictly separate:
    standard and 0.88 for needs renovation. These are assumptions, not derived from data.
 4. Confidence counts comparables: 15+ high, 8+ medium, 3+ low, otherwise very low.
 
+Only the address is required. Without an area, the value is for a home of the median area sold
+in the block, among homes with similar rooms if rooms were given. The report says so, asks for the
+area, and rates its confidence low at most. The asking price is only for comparison.
+
 [`/how-it-works`](https://israeli-rental-property-pricing-pre.vercel.app/how-it-works)
 explains this to users in Hebrew. It imports its rules from the code that applies them, so
 the page can't drift from the calculation.

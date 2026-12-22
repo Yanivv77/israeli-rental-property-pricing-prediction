@@ -14,6 +14,10 @@ import { REGISTER } from "@/lib/deals/provider";
 import { CBS_RENT, CITY_SIZE, RENT_BY_SIZE, type RentEstimate } from "@/lib/rent/cbs";
 import { FAIR_TOLERANCE, MIN_COMPS } from "@/lib/stats/valuation";
 import { PriceTrend, CompsBar } from "@/components/charts/client";
+import { LinkPending } from "@/components/link-pending";
+
+type Params = Record<string, string | string[] | undefined>;
+type Ok = Extract<Report, { status: "ok" }>;
 
 const nis = (n: number | null | undefined) =>
   n == null ? "—" : "₪" + new Intl.NumberFormat("he-IL").format(Math.round(n));
@@ -52,7 +56,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 export default async function ReportPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<Params>;
 }) {
   const params = await searchParams;
   const parsed = SubjectInputSchema.safeParse(params);
@@ -81,7 +85,7 @@ function Body({
 }: {
   report: Report;
   address: string;
-  params: Record<string, string | string[] | undefined>;
+  params: Params;
 }) {
   if (report.status === "no-match") {
     return (
@@ -93,7 +97,7 @@ function Body({
   }
   if (report.status === "ambiguous") {
     return (
-      <StateCard title="הכתובת אינה חד‑משמעית" body="התכוונתם לאחת מהאפשרויות הבאות? הוסיפו מספר בית ועיר לחיפוש מדויק:">
+      <StateCard title="לא מצאנו בדיוק את הכתובת הזו" body="אולי התכוונתם לאחת מהכתובות האלה? לחצו עליה כדי לקבל דוח, או חזרו לחיפוש ובדקו את הרחוב, מספר הבית והעיר.">
         <ul className="mt-3 flex flex-col gap-2">
           {report.options.map((o) => (
             <li key={o.label}>
@@ -103,6 +107,7 @@ function Body({
               >
                 <MapPin className="size-4 shrink-0" aria-hidden />
                 <bdi>{o.label}</bdi>
+                <LinkPending />
               </Link>
             </li>
           ))}
@@ -121,7 +126,7 @@ function Body({
   if (report.status === "error") {
     return <StateCard title="שגיאה זמנית" body={report.message} />;
   }
-  return <Result report={report} />;
+  return <Result report={report} params={params} />;
 }
 
 function StateCard({
@@ -142,7 +147,7 @@ function StateCard({
   );
 }
 
-function Result({ report }: { report: Extract<Report, { status: "ok" }> }) {
+function Result({ report, params }: { report: Ok; params: Params }) {
   const { subject, stats, rent, deals, summary, summaryBy, source, fetchedAt } = report;
   const conf = CONFIDENCE[stats.confidence];
 
@@ -179,7 +184,7 @@ function Result({ report }: { report: Extract<Report, { status: "ok" }> }) {
         <SourceBadge source={source} fetchedAt={fetchedAt} />
       </header>
 
-      <Verdict stats={stats} subject={subject} />
+      <Verdict stats={stats} subject={subject} params={params} />
 
       <HowComputed stats={stats} subject={subject} />
 
@@ -201,7 +206,11 @@ function Result({ report }: { report: Extract<Report, { status: "ok" }> }) {
         <Stat label="רמת ביטחון" badge={conf} />
       </section>
 
-      <RentCard rent={rent} rooms={subject.rooms} estimatedValue={stats.estimatedValue} />
+      <RentCard
+        rent={rent}
+        rooms={subject.rooms}
+        estimatedValue={stats.areaSource === "input" ? stats.estimatedValue : null}
+      />
 
       <section className="bg-card reveal rounded-2xl border p-6">
         <h2 className="mb-1 font-semibold">מחיר למ&quot;ר לאורך זמן</h2>
@@ -227,15 +236,17 @@ function Result({ report }: { report: Extract<Report, { status: "ok" }> }) {
 function Verdict({
   stats,
   subject,
+  params,
 }: {
-  stats: Extract<Report, { status: "ok" }>["stats"];
-  subject: Extract<Report, { status: "ok" }>["subject"];
+  stats: Ok["stats"];
+  subject: Ok["subject"];
+  params: Params;
 }) {
   const pct = stats.deltaPct;
-  // Headline number + verdict tone. Falls back gracefully when inputs are sparse.
+  const assumedArea = stats.areaSource !== "input" ? stats.area : null;
   let tone = "brand";
   let Icon = Minus;
-  let verdict = "לא הוזן מחיר מבוקש, ולכן אין השוואה";
+  let verdict: string | null = null; // stays null when there is no asking price to judge
   if (pct != null) {
     if (pct > FAIR_TOLERANCE) { tone = "warning"; Icon = TrendingUp; verdict = `המחיר המבוקש גבוה ב‑${(pct * 100).toFixed(0)}% מהשווי המוערך`; }
     else if (pct < -FAIR_TOLERANCE) { tone = "success"; Icon = TrendingDown; verdict = `המחיר המבוקש נמוך ב‑${(Math.abs(pct) * 100).toFixed(0)}% מהשווי המוערך`; }
@@ -243,7 +254,12 @@ function Verdict({
   }
   const headline =
     stats.estimatedValue != null ? nis(stats.estimatedValue) : nis(stats.pricePerSqmMedian);
-  const headlineLabel = stats.estimatedValue != null ? "שווי מוערך" : 'חציון ₪/מ"ר בגוש';
+  const headlineLabel =
+    stats.estimatedValue == null
+      ? 'חציון ₪/מ"ר בגוש'
+      : assumedArea != null
+        ? `שווי מוערך לנכס של ${num(assumedArea)} מ"ר`
+        : "שווי מוערך";
 
   return (
     <section
@@ -260,23 +276,27 @@ function Verdict({
             <bdi>{headline}</bdi>
           </p>
         </div>
-        <span
-          className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full ${
-            tone === "warning" ? "bg-warning/15 text-warning"
-            : tone === "success" ? "bg-success/15 text-success"
-            : "bg-brand/15 text-brand"
+        {verdict && (
+          <span
+            className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full ${
+              tone === "warning" ? "bg-warning/15 text-warning"
+              : tone === "success" ? "bg-success/15 text-success"
+              : "bg-brand/15 text-brand"
+            }`}
+          >
+            <Icon className="size-5" aria-hidden />
+          </span>
+        )}
+      </div>
+      {verdict && (
+        <p
+          className={`mt-4 text-base font-medium ${
+            tone === "warning" ? "text-warning" : tone === "success" ? "text-success" : "text-brand"
           }`}
         >
-          <Icon className="size-5" aria-hidden />
-        </span>
-      </div>
-      <p
-        className={`mt-4 text-base font-medium ${
-          tone === "warning" ? "text-warning" : tone === "success" ? "text-success" : "text-brand"
-        }`}
-      >
-        {verdict}
-      </p>
+          {verdict}
+        </p>
+      )}
       {stats.askingPrice != null && (
         <p className="text-muted-foreground mt-1 text-sm">
           מחיר מבוקש: <bdi className="nums font-medium">{nis(stats.askingPrice)}</bdi>
@@ -294,7 +314,53 @@ function Verdict({
           )
         </p>
       )}
+      {assumedArea != null && (
+        <AreaForm params={params}>
+          לא הוזן שטח, ולכן הנחנו {num(assumedArea)} מ&quot;ר: {typicalArea(stats.areaSource)}. הזינו את
+          השטח כדי לקבל שווי לנכס עצמו{stats.askingPrice != null && " והשוואה למחיר המבוקש"}.
+        </AreaForm>
+      )}
     </section>
+  );
+}
+
+const typicalArea = (source: Ok["stats"]["areaSource"]) =>
+  source === "rooms"
+    ? "השטח החציוני של נכסים עם מספר חדרים דומה שנמכרו בגוש"
+    : "השטח החציוני של הנכסים שנמכרו בגוש";
+
+/** Repeats the same search with an area. A plain GET form, so it works without JS. */
+function AreaForm({ params, children }: { params: Params; children: React.ReactNode }) {
+  return (
+    <form action="/report" className="mt-5 border-t pt-4">
+      {Object.entries(params).map(([name, value]) =>
+        name !== "area" && typeof value === "string" ? (
+          <input key={name} type="hidden" name={name} value={value} />
+        ) : null,
+      )}
+      <label htmlFor="area" className="text-sm leading-relaxed">
+        {children}
+      </label>
+      <div className="mt-3 flex gap-2">
+        <input
+          id="area"
+          name="area"
+          type="number"
+          inputMode="decimal"
+          min={1}
+          step="any"
+          required
+          placeholder='שטח במ"ר'
+          className="border-input bg-background focus-visible:border-brand focus-visible:ring-brand/30 nums h-11 w-36 rounded-lg border px-3 text-sm outline-none transition-colors focus-visible:ring-4"
+        />
+        <button
+          type="submit"
+          className="bg-brand text-brand-foreground hover:bg-brand/90 focus-visible:ring-brand/40 h-11 rounded-lg px-4 text-sm font-semibold transition-colors outline-none focus-visible:ring-4"
+        >
+          חישוב מחדש
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -303,16 +369,14 @@ function HowComputed({
   stats,
   subject,
 }: {
-  stats: Extract<Report, { status: "ok" }>["stats"];
-  subject: Extract<Report, { status: "ok" }>["subject"];
+  stats: Ok["stats"];
+  subject: Ok["subject"];
 }) {
-  const { area, rooms } = subject;
-  const { compsRule: rule } = stats;
+  const { rooms } = subject;
+  const { area, areaSource, compsRule: rule } = stats;
 
   let selection: string;
-  if (area == null) {
-    selection = "לא הוזן שטח, ולכן כל המכירות בגוש נכנסו לחישוב.";
-  } else if (rule) {
+  if (area != null && rule) {
     const size = `שטח של ${num(area * (1 - rule.areaTol))} עד ${num(area * (1 + rule.areaTol))} מ"ר`;
     const room =
       rooms != null
@@ -331,21 +395,24 @@ function HowComputed({
           בגוש {subject.gushHelka.gush} נמצאו {stats.blockSampleSize} מכירות של דירות ובתים בשנתיים
           האחרונות.
         </li>
+        {area != null && areaSource !== "input" && (
+          <li>
+            לא הוזן שטח, ולכן החישוב הוא לנכס של {num(area)} מ&quot;ר. זה {typicalArea(areaSource)}.
+          </li>
+        )}
         <li>{selection}</li>
         <li>
           המחיר החציוני למ&quot;ר במכירות שנבחרו הוא <bdi>{nis(stats.pricePerSqmMedian)}</bdi>. חצי מהן
           נמכרו ביותר וחצי בפחות.
         </li>
-        {area != null && stats.estimatedValue != null ? (
+        {area != null && stats.estimatedValue != null && (
           <li>
-            מכפילים בשטח הנכס{stats.conditionFactor !== 1 && " ובמקדם של מצב הנכס"}:
+            מכפילים בשטח{stats.conditionFactor !== 1 && " ובמקדם של מצב הנכס"}:
             <bdi dir="ltr" className="nums bg-muted mt-1.5 block w-fit rounded-lg px-3 py-1.5 font-medium">
               {num(area)} × {nis(stats.pricePerSqmMedian)}
               {stats.conditionFactor !== 1 && ` × ${stats.conditionFactor}`} = {nis(stats.estimatedValue)}
             </bdi>
           </li>
-        ) : (
-          <li>כדי לקבל שווי לנכס עצמו צריך להזין שטח.</li>
         )}
       </ol>
       <p className="text-muted-foreground mt-4 text-sm">
@@ -484,7 +551,7 @@ function SourceBadge({ source, fetchedAt }: { source: "cache" | "live"; fetchedA
 
 const SHOWN = 12;
 
-type DealList = Extract<Report, { status: "ok" }>["deals"];
+type DealList = Ok["deals"];
 
 /** Every sale we hold for the block, split by whether it entered the estimate. */
 function DealsTables({ deals, comps, gush }: { deals: DealList; comps: DealList; gush: number }) {
