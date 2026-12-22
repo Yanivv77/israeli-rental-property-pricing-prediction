@@ -67,7 +67,8 @@ export function ValuationForm() {
 
       <fieldset className="grid grid-cols-2 gap-4">
         <legend className="text-muted-foreground mb-1 text-sm">
-          פרטי הנכס (אופציונלי — משפרים את הדיוק)
+          פרטי הנכס (לא חובה). השווי מחושב לפי שטח, חדרים ומצב. קומה, חניה ומעלית
+          מופיעות רק בהסבר.
         </legend>
         {FIELDS.map((f) => (
           <div key={f.name} className="flex flex-col gap-1.5">

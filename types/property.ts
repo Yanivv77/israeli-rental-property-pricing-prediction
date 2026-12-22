@@ -110,6 +110,10 @@ export const SubjectInputSchema = z.object({
 });
 export type SubjectInput = z.infer<typeof SubjectInputSchema>;
 
+/** How far a comparable may be from the subject: area as a fraction, rooms as a count. */
+export const CompsRuleSchema = z.object({ areaTol: z.number(), roomTol: z.number() });
+export type CompsRule = z.infer<typeof CompsRuleSchema>;
+
 /** Confidence tier for the valuation, driven by comparable-deal coverage. */
 export const ConfidenceSchema = z.enum(["high", "medium", "low", "insufficient"]);
 export type Confidence = z.infer<typeof ConfidenceSchema>;
@@ -131,5 +135,6 @@ export const ValuationStatsSchema = z.object({
   deltaPct: z.number().nullable(), // delta as a fraction of estimated value
   confidence: ConfidenceSchema,
   comps: z.array(DealSchema), // the deals the stats were computed from
+  compsRule: CompsRuleSchema.nullable(), // the rule that picked them; null = every deal in the block
 });
 export type ValuationStats = z.infer<typeof ValuationStatsSchema>;

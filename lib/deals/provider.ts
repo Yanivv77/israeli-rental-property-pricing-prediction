@@ -14,6 +14,13 @@ export interface DealsProvider {
   fetchDeals(gush: number, yearsBack: number): Promise<Deal[]>;
 }
 
+/** Where the deals come from and how far they reach, for the pages that say so. */
+export const REGISTER = {
+  url: "https://www.over.org.il/projects/deals",
+  lastDeal: "17.9.2026",
+  checkedAt: "דצמבר 2026",
+} as const;
+
 const RawDealSchema = z.object({
   date: z.iso.date(),
   amount: z.number().positive(),
@@ -35,7 +42,7 @@ const MAX_PAGES = 5;
 // Dwellings only: shops, offices, storage and land price very differently per
 // m². "מגורים" is left out on purpose — the source reports that 99% of those
 // rows have no room count and most are land or rights, not homes.
-const DWELLINGS = new Set([
+export const DWELLINGS = new Set([
   "דירה בבית קומות",
   "ד. מגורים",
   "דירת גן",
@@ -48,15 +55,15 @@ const DWELLINGS = new Set([
 ]);
 
 // Sanity window for ₪/m² in Israel — anything outside is a typo/fabrication.
-const MIN_PPSQM = 3_000;
-const MAX_PPSQM = 250_000;
+export const MIN_PPSQM = 3_000;
+export const MAX_PPSQM = 250_000;
 
 // Portions are published rounded to 3 decimals: thirds sum to 0.999.
 const WHOLE = 0.99;
 
 // The capital-gains exemption ceiling for a single home (2024–2027). A dearer
 // sale is reported as two rows: exactly this amount, plus the taxed remainder.
-const EXEMPTION_CEILING = 5_008_000;
+export const EXEMPTION_CEILING = 5_008_000;
 
 const sameHomeSameDay = (r: RawDeal) =>
   [r.gush, r.helka, r.sub_parcel, r.date, r.area_sqm, r.rooms].join("|");

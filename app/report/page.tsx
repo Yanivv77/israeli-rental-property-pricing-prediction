@@ -10,11 +10,15 @@ import {
 } from "lucide-react";
 import { valuate, type Report } from "@/lib/valuate";
 import { SubjectInputSchema, CONDITION_LABELS, type Confidence } from "@/types/property";
-import { CBS_RENT, RENT_BY_SIZE, type RentEstimate } from "@/lib/rent/cbs";
+import { REGISTER } from "@/lib/deals/provider";
+import { CBS_RENT, CITY_SIZE, RENT_BY_SIZE, type RentEstimate } from "@/lib/rent/cbs";
+import { FAIR_TOLERANCE, MIN_COMPS } from "@/lib/stats/valuation";
 import { PriceTrend, CompsBar } from "@/components/charts/client";
 
 const nis = (n: number | null | undefined) =>
   n == null ? "—" : "₪" + new Intl.NumberFormat("he-IL").format(Math.round(n));
+const num = (n: number) => new Intl.NumberFormat("he-IL", { maximumFractionDigits: 1 }).format(n);
+const dayInIsrael = (d: Date) => d.toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem" });
 const heDate = (d: Date | null) =>
   d ? new Date(d).toLocaleDateString("he-IL", { month: "short", year: "numeric" }) : "—";
 
@@ -22,18 +26,20 @@ const CONFIDENCE: Record<Confidence, { label: string; cls: string }> = {
   high: { label: "ביטחון גבוה", cls: "bg-success/10 text-success" },
   medium: { label: "ביטחון בינוני", cls: "bg-brand/10 text-brand" },
   low: { label: "ביטחון נמוך", cls: "bg-warning/10 text-warning" },
-  insufficient: { label: "מדגם קטן", cls: "bg-muted text-muted-foreground" },
+  insufficient: { label: "ביטחון נמוך מאוד", cls: "bg-muted text-muted-foreground" },
 };
 
 function BackLink() {
   return (
-    <Link
-      href="/"
-      className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm transition-colors"
-    >
-      <ArrowRight className="size-4" aria-hidden />
-      חזרה לחיפוש
-    </Link>
+    <nav className="text-muted-foreground flex items-center justify-between text-sm">
+      <Link href="/" className="hover:text-foreground inline-flex items-center gap-1 transition-colors">
+        <ArrowRight className="size-4" aria-hidden />
+        חזרה לחיפוש
+      </Link>
+      <Link href="/how-it-works" className="hover:text-foreground underline underline-offset-2 transition-colors">
+        איך זה עובד
+      </Link>
+    </nav>
   );
 }
 
@@ -137,7 +143,7 @@ function StateCard({
 }
 
 function Result({ report }: { report: Extract<Report, { status: "ok" }> }) {
-  const { subject, stats, rent, deals, summary, source } = report;
+  const { subject, stats, rent, deals, summary, summaryBy, source, fetchedAt } = report;
   const conf = CONFIDENCE[stats.confidence];
 
   // Serializable chart data (computed server-side; charts only render).
@@ -170,16 +176,22 @@ function Result({ report }: { report: Extract<Report, { status: "ok" }> }) {
             )}
           </p>
         </div>
-        <SourceBadge source={source} />
+        <SourceBadge source={source} fetchedAt={fetchedAt} />
       </header>
 
       <Verdict stats={stats} subject={subject} />
 
+      <HowComputed stats={stats} subject={subject} />
+
       <section className="bg-card reveal rounded-2xl border p-6">
-        <h2 className="mb-2 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-          הסבר
-        </h2>
+        <h2 className="mb-2 font-semibold">הסבר במילים</h2>
         <p className="leading-relaxed text-pretty whitespace-pre-line">{summary}</p>
+        {summaryBy === "ai" && (
+          <p className="text-muted-foreground mt-3 text-xs">
+            את הפסקה כתב Gemini לפי המספרים שבדוח. הוא לא קובע את השווי ועלול לטעות בניסוח. במקרה
+            של סתירה, המספרים שבדוח קובעים.
+          </p>
+        )}
       </section>
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -189,7 +201,7 @@ function Result({ report }: { report: Extract<Report, { status: "ok" }> }) {
         <Stat label="רמת ביטחון" badge={conf} />
       </section>
 
-      <RentCard rent={rent} estimatedValue={stats.estimatedValue} />
+      <RentCard rent={rent} rooms={subject.rooms} estimatedValue={stats.estimatedValue} />
 
       <section className="bg-card reveal rounded-2xl border p-6">
         <h2 className="mb-1 font-semibold">מחיר למ&quot;ר לאורך זמן</h2>
@@ -207,7 +219,7 @@ function Result({ report }: { report: Extract<Report, { status: "ok" }> }) {
         <CompsBar data={comps} median={stats.pricePerSqmMedian} subject={subjectPpsqm} />
       </section>
 
-      <CompsTable deals={deals} />
+      <DealsTables deals={deals} comps={stats.comps} gush={subject.gushHelka.gush} />
     </>
   );
 }
@@ -223,10 +235,10 @@ function Verdict({
   // Headline number + verdict tone. Falls back gracefully when inputs are sparse.
   let tone = "brand";
   let Icon = Minus;
-  let verdict = "תואם לשווי השוק";
+  let verdict = "לא הוזן מחיר מבוקש, ולכן אין השוואה";
   if (pct != null) {
-    if (pct > 0.07) { tone = "warning"; Icon = TrendingUp; verdict = `המחיר המבוקש גבוה ב‑${(pct * 100).toFixed(0)}% מהשווי המוערך`; }
-    else if (pct < -0.07) { tone = "success"; Icon = TrendingDown; verdict = `המחיר המבוקש נמוך ב‑${(Math.abs(pct) * 100).toFixed(0)}% מהשווי המוערך`; }
+    if (pct > FAIR_TOLERANCE) { tone = "warning"; Icon = TrendingUp; verdict = `המחיר המבוקש גבוה ב‑${(pct * 100).toFixed(0)}% מהשווי המוערך`; }
+    else if (pct < -FAIR_TOLERANCE) { tone = "success"; Icon = TrendingDown; verdict = `המחיר המבוקש נמוך ב‑${(Math.abs(pct) * 100).toFixed(0)}% מהשווי המוערך`; }
     else verdict = "המחיר המבוקש תואם את השווי המוערך";
   }
   const headline =
@@ -286,13 +298,76 @@ function Verdict({
   );
 }
 
+/** The estimate as arithmetic the reader can redo from the figures shown. */
+function HowComputed({
+  stats,
+  subject,
+}: {
+  stats: Extract<Report, { status: "ok" }>["stats"];
+  subject: Extract<Report, { status: "ok" }>["subject"];
+}) {
+  const { area, rooms } = subject;
+  const { compsRule: rule } = stats;
+
+  let selection: string;
+  if (area == null) {
+    selection = "לא הוזן שטח, ולכן כל המכירות בגוש נכנסו לחישוב.";
+  } else if (rule) {
+    const size = `שטח של ${num(area * (1 - rule.areaTol))} עד ${num(area * (1 + rule.areaTol))} מ"ר`;
+    const room =
+      rooms != null
+        ? ` ו-${num(Math.max(1, rooms - rule.roomTol))} עד ${num(rooms + rule.roomTol)} חדרים`
+        : "";
+    selection = `${stats.sampleSize} מהן דומות לנכס: ${size}${room}.`;
+  } else {
+    selection = `נמצאו פחות מ-${MIN_COMPS} מכירות דומות בגודל, ולכן כל המכירות בגוש נכנסו לחישוב.`;
+  }
+
+  return (
+    <section className="bg-card reveal rounded-2xl border p-6">
+      <h2 className="font-semibold">איך חושב השווי</h2>
+      <ol className="marker:text-muted-foreground mt-3 flex list-decimal flex-col gap-2 ps-5 leading-relaxed">
+        <li>
+          בגוש {subject.gushHelka.gush} נמצאו {stats.blockSampleSize} מכירות של דירות ובתים בשנתיים
+          האחרונות.
+        </li>
+        <li>{selection}</li>
+        <li>
+          המחיר החציוני למ&quot;ר במכירות שנבחרו הוא <bdi>{nis(stats.pricePerSqmMedian)}</bdi>. חצי מהן
+          נמכרו ביותר וחצי בפחות.
+        </li>
+        {area != null && stats.estimatedValue != null ? (
+          <li>
+            מכפילים בשטח הנכס{stats.conditionFactor !== 1 && " ובמקדם של מצב הנכס"}:
+            <bdi dir="ltr" className="nums bg-muted mt-1.5 block w-fit rounded-lg px-3 py-1.5 font-medium">
+              {num(area)} × {nis(stats.pricePerSqmMedian)}
+              {stats.conditionFactor !== 1 && ` × ${stats.conditionFactor}`} = {nis(stats.estimatedValue)}
+            </bdi>
+          </li>
+        ) : (
+          <li>כדי לקבל שווי לנכס עצמו צריך להזין שטח.</li>
+        )}
+      </ol>
+      <p className="text-muted-foreground mt-4 text-sm">
+        קומה, חניה, מעלית, נוף וגיל הבניין אינם נכנסים לחישוב.{" "}
+        <Link href="/how-it-works" className="underline underline-offset-2">
+          כל הכללים והמגבלות
+        </Link>
+      </p>
+    </section>
+  );
+}
+
 function RentCard({
   rent,
+  rooms,
   estimatedValue,
 }: {
   rent: RentEstimate;
+  rooms: number | undefined;
   estimatedValue: number | null;
 }) {
+  const rentForSize = RENT_BY_SIZE.find((r) => r.group === rent.sizeGroup)?.rent;
   const impliedYield =
     estimatedValue && rent.monthly ? (rent.monthly * 12) / estimatedValue : null;
   return (
@@ -302,8 +377,9 @@ function RentCard({
           <h2 className="font-semibold">שכר דירה חודשי משוער</h2>
           <p className="text-muted-foreground mt-0.5 max-w-md text-sm">
             {rent.basis === "city"
-              ? `מבוסס על ממוצע הלמ"ס לדירת ${rent.citySizeGroup} חדרים ב${rent.city} (${nis(rent.cityRent)}), מותאם לגודל ${rent.sizeGroup} חדרים.`
+              ? `מבוסס על ממוצע הלמ"ס לדירת ${rent.citySizeGroup} חדרים ב${rent.city} (${nis(rent.cityRent)}), מותאם לגודל ${rent.sizeGroup} חדרים: ${nis(rent.cityRent)} × ${nis(rentForSize)} ÷ ${nis(CITY_SIZE.rent)}.`
               : `ממוצע ארצי לדירת ${rent.sizeGroup} חדרים — אין נתון עירוני בהלמ"ס לאזור זה.`}
+            {rooms == null && ` לא הוזן מספר חדרים, ולכן הנחנו ${rent.sizeGroup}.`}
           </p>
         </div>
         <p className="nums text-3xl font-bold tracking-tight">
@@ -390,59 +466,97 @@ function Stat({
   );
 }
 
-function SourceBadge({ source }: { source: "cache" | "live" }) {
+function SourceBadge({ source, fetchedAt }: { source: "cache" | "live"; fetchedAt: Date }) {
   return source === "cache" ? (
     <span className="bg-brand-soft text-brand inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium">
       <Database className="size-3.5" aria-hidden />
-      מהמטמון
+      <span>
+        נשמר אצלנו ב-<bdi>{dayInIsrael(fetchedAt)}</bdi>
+      </span>
     </span>
   ) : (
     <span className="bg-muted text-muted-foreground inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium">
       <RadioTower className="size-3.5" aria-hidden />
-      ישירות מהמאגר
+      נשלף עכשיו מהמאגר
     </span>
   );
 }
 
-function CompsTable({ deals }: { deals: Extract<Report, { status: "ok" }>["deals"] }) {
+const SHOWN = 12;
+
+type DealList = Extract<Report, { status: "ok" }>["deals"];
+
+/** Every sale we hold for the block, split by whether it entered the estimate. */
+function DealsTables({ deals, comps, gush }: { deals: DealList; comps: DealList; gush: number }) {
+  const used = new Set(comps.map((d) => d.id));
+  const others = deals.filter((d) => !used.has(d.id));
   const latest = deals.reduce<Date | null>(
     (max, d) => (d.dealDate && (!max || d.dealDate > max) ? d.dealDate : max),
     null,
   );
   return (
     <section className="bg-card reveal overflow-hidden rounded-2xl border">
-      <div className="border-b p-6 pb-4">
-        <h2 className="font-semibold">עסקאות אחרונות בגוש</h2>
-        <p className="text-muted-foreground mt-1 text-xs">
-          דירות מגורים בלבד · אינן מותאמות לגיל או למצב המבנה · העסקה האחרונה במאגר לגוש זה:{" "}
-          <bdi>{heDate(latest)}</bdi>
+      <div className="p-6 pb-4">
+        <h2 className="font-semibold">המכירות שנכנסו לחישוב ({comps.length})</h2>
+        <p className="text-muted-foreground mt-1 text-sm">
+          המכירה האחרונה שיש במאגר לגוש הזה היא מ<bdi>{heDate(latest)}</bdi>. המאגר עצמו נעצר
+          ב-<bdi>{REGISTER.lastDeal}</bdi> (נבדק ב{REGISTER.checkedAt}), ומכירות מאוחרות יותר חסרות בו.{" "}
+          <a
+            href={`${REGISTER.url}?gush=${gush}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2"
+          >
+            הנתונים המקוריים של הגוש
+          </a>
         </p>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="text-muted-foreground bg-muted/40 text-xs">
-            <tr>
-              {["תאריך", "כתובת", "חדרים", 'שטח', "מחיר", '₪/מ"ר'].map((h) => (
-                <th key={h} className="p-3 text-start font-medium whitespace-nowrap">{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {deals.slice(0, 12).map((d) => (
-              <tr key={d.id} className="border-t">
-                <td className="nums p-3 whitespace-nowrap"><bdi>{heDate(d.dealDate)}</bdi></td>
-                <td className="p-3"><bdi>{d.address ?? "—"}</bdi></td>
-                <td className="nums p-3"><bdi>{d.rooms ?? "—"}</bdi></td>
-                <td className="nums p-3 whitespace-nowrap"><bdi>{d.area ? `${d.area} מ"ר` : "—"}</bdi></td>
-                <td className="nums p-3 whitespace-nowrap"><bdi>{nis(d.amount)}</bdi></td>
-                <td className="nums p-3 whitespace-nowrap font-medium">
-                  <bdi>{d.amount && d.area ? nis(d.amount / d.area) : "—"}</bdi>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DealRows deals={comps.slice(0, SHOWN)} />
+      {comps.length > SHOWN && (
+        <MoreDeals label={`עוד ${comps.length - SHOWN} מכירות שנכנסו לחישוב`} deals={comps.slice(SHOWN)} />
+      )}
+      {others.length > 0 && (
+        <MoreDeals label={`${others.length} מכירות בגוש שלא נכנסו, כי השטח או מספר החדרים שונים`} deals={others} />
+      )}
     </section>
+  );
+}
+
+function MoreDeals({ label, deals }: { label: string; deals: DealList }) {
+  return (
+    <details className="border-t">
+      <summary className="hover:bg-muted/40 cursor-pointer px-6 py-3 text-sm font-medium">{label}</summary>
+      <DealRows deals={deals} />
+    </details>
+  );
+}
+
+function DealRows({ deals }: { deals: DealList }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead className="text-muted-foreground bg-muted/40 text-xs">
+          <tr>
+            {["תאריך", "כתובת", "חדרים", "שטח", "מחיר", '₪/מ"ר'].map((h) => (
+              <th key={h} className="p-3 text-start font-medium whitespace-nowrap">{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {deals.map((d) => (
+            <tr key={d.id} className="border-t">
+              <td className="nums p-3 whitespace-nowrap"><bdi>{heDate(d.dealDate)}</bdi></td>
+              <td className="p-3"><bdi>{d.address ?? "לא ידועה"}</bdi></td>
+              <td className="nums p-3"><bdi>{d.rooms ?? "—"}</bdi></td>
+              <td className="nums p-3 whitespace-nowrap"><bdi>{d.area ? `${d.area} מ"ר` : "—"}</bdi></td>
+              <td className="nums p-3 whitespace-nowrap"><bdi>{nis(d.amount)}</bdi></td>
+              <td className="nums p-3 whitespace-nowrap font-medium">
+                <bdi>{d.amount && d.area ? nis(d.amount / d.area) : "—"}</bdi>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

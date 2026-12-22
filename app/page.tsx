@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Building2 } from "lucide-react";
 import { ValuationForm } from "@/components/valuation-form";
 
@@ -16,9 +17,12 @@ export default function HomePage() {
           הערכת שווי נכס
         </h1>
         <p className="text-muted-foreground max-w-md text-balance">
-          הערכה מבוססת עסקאות נדל&quot;ן אמיתיות שבוצעו באותו גוש. החישוב נעשה בקוד —
-          ה‑AI רק מסביר את התוצאה בעברית.
+          הערכה לפי מכירות אמיתיות באותו גוש. קוד מחשב את המספרים, וה-AI רק מסביר אותם
+          בעברית.
         </p>
+        <Link href="/how-it-works" className="text-brand text-sm font-medium underline underline-offset-4">
+          איך זה עובד ומה ההערכה לא יודעת
+        </Link>
       </header>
 
       <section className="bg-card rounded-2xl border p-6 shadow-sm sm:p-7">
