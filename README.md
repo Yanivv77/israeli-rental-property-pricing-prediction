@@ -39,11 +39,11 @@ The report shows its work, so a reader can check it:
 
 ## How it works
 
-<a href="docs/video/how-it-works.mp4"><img src="docs/video/how-it-works.webp" width="820" alt="Animation: an address is typed, the block's 117 sales appear, 27 similar ones stay, their median is ₪68,056 per m², and 80 × ₪68,056 × 1.08 gives ₪5,880,038, which Gemini then puts into words" /></a>
+<a href="docs/video/how-it-works.webp"><img src="docs/video/how-it-works.webp" width="820" alt="Animation: an address is typed, the block's 117 sales appear, 27 similar ones stay, their median is ₪68,056 per m², and 80 × ₪68,056 × 1.08 gives ₪5,880,038, which Gemini then puts into words" /></a>
 
 An illustration of the real flow, 19 seconds long. The sales, figures and Gemini text come from an actual
 report. The screens are redrawn and simplified with [Stageshow](https://github.com/benjitaylor/skills/tree/main/stageshow).
-[Watch it as an MP4](docs/video/how-it-works.mp4).
+[Download the MP4](docs/video/how-it-works.mp4?raw=true).
 
 ```
 address
