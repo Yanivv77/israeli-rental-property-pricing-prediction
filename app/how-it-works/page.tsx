@@ -11,6 +11,7 @@ import {
   FAIR_TOLERANCE,
   MIN_COMPS,
 } from "@/lib/stats/valuation";
+import { nis } from "@/lib/utils/format";
 import { CONDITION_LABELS, PropertyConditionSchema } from "@/types/property";
 
 export const metadata: Metadata = {
@@ -20,7 +21,6 @@ export const metadata: Metadata = {
 
 const REPO = "https://github.com/Yanivv77/israeli-rental-property-pricing-prediction";
 
-const nis = (n: number) => "₪" + new Intl.NumberFormat("he-IL").format(n);
 const pct = (f: number) => `${Math.round(f * 100)}%`;
 
 /**

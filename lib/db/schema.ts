@@ -65,7 +65,3 @@ export const aiSummary = pgTable("ai_summary", {
   summary: text("summary").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
-
-export type DealRow = typeof deals.$inferSelect;
-export type NewDealRow = typeof deals.$inferInsert;
-export type GushSyncRow = typeof gushSync.$inferSelect;

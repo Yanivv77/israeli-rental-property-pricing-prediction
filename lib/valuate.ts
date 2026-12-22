@@ -49,7 +49,7 @@ export async function valuate(input: SubjectInput): Promise<Report> {
 
     const subject: Subject = {
       address: r.address,
-      gushHelka: { gush: r.gush, helka: r.helka, subHelka: null },
+      gushHelka: { gush: r.gush, helka: r.helka },
       area: s.area,
       rooms: s.rooms,
       floor: s.floor,

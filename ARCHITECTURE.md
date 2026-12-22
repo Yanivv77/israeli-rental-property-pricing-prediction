@@ -34,7 +34,7 @@ per-gush in our own Postgres ("the fridge") and served **cache-first**.
 | Fonts | `next/font/google` — IBM Plex Sans Hebrew | Drawn for Hebrew, exposed as `--font-plex-hebrew` |
 | Cache DB | Neon Postgres + Drizzle | **OUR cache only** ("the fridge") — never a wrapper over the source API |
 | Validation | Zod | shared client + server; validates every external response at the boundary |
-| AI | `@google/genai`, Gemini 3.1 | narrative only — the model never computes a number |
+| AI | `@google/genai`, Gemini Flash-Lite | narrative only — the model never computes a number |
 | Geocoding | over.org.il | address → gush/helka |
 | Deals | over.org.il | Tax Authority sales per gush |
 | Dataset discovery | data-gov-il MCP (`.mcp.json`) | **dev-time only**, never a runtime dependency |
@@ -82,10 +82,10 @@ If you catch yourself writing `ml-4`, stop and use `ms-4`.
 │   ├── report/page.tsx           # report view
 │   ├── how-it-works/page.tsx     # the method; import rules from lib/, never retype them
 │   ├── globals.css               # Tailwind v4 @theme config + shadcn tokens
-│   └── api/                      # route handlers — only for client-triggered work
+│   └── api/                      # not there yet: route handlers, only for client-triggered work
 │
-├── components/
-│   └── ui/                       # shadcn/ui primitives — added via CLI, DO NOT EDIT
+├── components/                   # form, charts, parcel mark, link spinner
+│   └── ui/                       # not there yet: shadcn/ui primitives, added via CLI, DO NOT EDIT
 │
 ├── lib/                          # business logic, server-side
 │   ├── over/http.ts             # throttle + retry for every source call
@@ -94,13 +94,15 @@ If you catch yourself writing `ml-4`, stop and use `ms-4`.
 │   ├── deals/provider.ts         # DealsProvider interface + impl
 │   ├── cache/deals-cache.ts      # cache-first read/store (Drizzle)
 │   ├── stats/valuation.ts        # computeStats(deals, subject) — PURE, deterministic
+│   ├── rent/cbs.ts               # CBS average rent by city and size — PURE
+│   ├── valuate.ts                # orchestrator: address → typed report
 │   ├── ai/summary.ts             # explain() writes the sentences, generateSummary() — Gemini joins them
 │   ├── db/
 │   │   ├── schema.ts             # Drizzle: deals cache + gush freshness
 │   │   └── index.ts              # Neon connection (lazy, reads DATABASE_URL)
-│   └── utils/cn.ts               # className merge
+│   └── utils/                    # cn.ts (className merge), format.ts (₪)
 │
-├── types/property.ts             # Address, GushHelka, GeoResult, Deal, Subject, ValuationStats (Zod + inferred)
+├── types/property.ts             # Address, GushHelka, GeoResult, Deal, Subject, ValuationStats; Zod for the user's input
 ├── drizzle/                      # generated SQL migrations (committed)
 ├── drizzle.config.ts
 ├── .mcp.json                     # data-gov-il MCP (dev-time dataset discovery)

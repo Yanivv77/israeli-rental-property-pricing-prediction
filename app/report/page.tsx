@@ -17,12 +17,11 @@ import { FAIR_TOLERANCE, MIN_COMPS } from "@/lib/stats/valuation";
 import { PriceTrend, CompsBar } from "@/components/charts/client";
 import { Parcel } from "@/components/parcel";
 import { LinkPending } from "@/components/link-pending";
+import { nis } from "@/lib/utils/format";
 
 type Params = Record<string, string | string[] | undefined>;
 type Ok = Extract<Report, { status: "ok" }>;
 
-const nis = (n: number | null | undefined) =>
-  n == null ? "—" : "₪" + new Intl.NumberFormat("he-IL").format(Math.round(n));
 const num = (n: number) => new Intl.NumberFormat("he-IL", { maximumFractionDigits: 1 }).format(n);
 const dayInIsrael = (d: Date) => d.toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem" });
 const heDate = (d: Date | null) =>
@@ -254,22 +253,16 @@ function Verdict({
     else if (pct < -FAIR_TOLERANCE) { tone = "text-success"; Icon = TrendingDown; verdict = `המחיר המבוקש נמוך ב‑${(Math.abs(pct) * 100).toFixed(0)}% מהשווי המוערך`; }
     else verdict = "המחיר המבוקש תואם את השווי המוערך";
   }
-  const headline =
-    stats.estimatedValue != null ? nis(stats.estimatedValue) : nis(stats.pricePerSqmMedian);
-  const headlineLabel =
-    stats.estimatedValue == null
-      ? 'חציון ₪/מ"ר בגוש'
-      : assumedArea != null
-        ? `שווי מוערך לנכס של ${num(assumedArea)} מ"ר`
-        : "שווי מוערך";
 
   return (
     <section className="dark bg-card text-foreground reveal relative isolate overflow-hidden rounded-2xl p-6 sm:p-8">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-muted-foreground text-sm">{headlineLabel}</p>
+          <p className="text-muted-foreground text-sm">
+            {assumedArea != null ? `שווי מוערך לנכס של ${num(assumedArea)} מ"ר` : "שווי מוערך"}
+          </p>
           <p className="nums mt-2 text-4xl leading-none font-semibold sm:text-6xl sm:leading-none">
-            <bdi>{headline}</bdi>
+            <bdi>{nis(stats.estimatedValue)}</bdi>
           </p>
         </div>
         <Parcel

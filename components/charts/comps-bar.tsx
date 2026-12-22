@@ -11,13 +11,11 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { nis, nisCompact } from "@/lib/utils/format";
 import { KEY_MARGIN, LineKey } from "./line-key";
 
 type CompPoint = { label: string; ppsqm: number };
 
-const compact = (n: number) =>
-  "₪" + new Intl.NumberFormat("he-IL", { notation: "compact", maximumFractionDigits: 1 }).format(n);
-const full = (n: number) => "₪" + new Intl.NumberFormat("he-IL").format(Math.round(n));
 
 /**
  * ₪/m² of each comparable deal, with the median (the estimate basis) and the
@@ -40,7 +38,7 @@ export function CompsBar({
           <CartesianGrid stroke="var(--border)" vertical={false} />
           <XAxis dataKey="label" tick={false} stroke="var(--border)" height={6} />
           <YAxis
-            tickFormatter={compact}
+            tickFormatter={nisCompact}
             width={56}
             tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
             axisLine={false}
@@ -56,7 +54,7 @@ export function CompsBar({
               color: "var(--popover-foreground)",
               fontSize: 13,
             }}
-            formatter={(v) => [full(Number(v)), 'מחיר למ"ר']}
+            formatter={(v) => [nis(Number(v)), 'מחיר למ"ר']}
           />
           <Bar dataKey="ppsqm" radius={[3, 3, 0, 0]} isAnimationActive={false}>
             {data.map((d, i) => (
@@ -71,7 +69,7 @@ export function CompsBar({
               y={median}
               stroke="var(--foreground)"
               strokeDasharray="4 4"
-              label={<LineKey text={`חציון ${full(median)}`} color="var(--foreground)" dash="4 4" />}
+              label={<LineKey text={`חציון ${nis(median)}`} color="var(--foreground)" dash="4 4" />}
             />
           )}
           {subject != null && (
@@ -79,7 +77,7 @@ export function CompsBar({
               y={subject}
               stroke="var(--warning)"
               strokeWidth={2}
-              label={<LineKey text={`מבוקש ${full(subject)}`} color="var(--warning)" slot={1} />}
+              label={<LineKey text={`מבוקש ${nis(subject)}`} color="var(--warning)" slot={1} />}
             />
           )}
         </BarChart>
