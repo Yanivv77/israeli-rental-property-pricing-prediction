@@ -29,18 +29,18 @@ const pct = (f: number) => `${Math.round(f * 100)}%`;
  */
 export default function HowItWorksPage() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-10 p-6 pb-16 leading-relaxed">
+    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-10 p-6 pb-24 leading-relaxed">
       <Link
         href="/"
-        className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-sm transition-colors"
+        className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-2 text-sm transition-colors"
       >
-        <ArrowRight className="size-4" aria-hidden />
+        <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden />
         חזרה לחיפוש
       </Link>
 
       <header>
-        <h1 className="text-3xl font-bold tracking-tight">איך זה עובד</h1>
-        <p className="text-muted-foreground mt-3 text-lg text-pretty">
+        <h1 className="text-4xl leading-tight font-semibold">איך זה עובד</h1>
+        <p className="text-muted-foreground mt-4 text-lg leading-relaxed text-pretty">
           האתר מוצא מכירות של דירות דומות באותו גוש, לוקח את המחיר החציוני למ&quot;ר ומכפיל בשטח של
           הנכס. זו הערכה סטטיסטית. היא לא שומת מקרקעין ולא ייעוץ.
         </p>
@@ -95,7 +95,7 @@ export default function HowItWorksPage() {
           של המכירות בגוש, או של אלה עם מספר חדרים דומה אם הזנתם חדרים ויש לפחות {MIN_COMPS} כאלה. הדוח
           כותב איזה שטח הנחנו. מחיר מבוקש לא נחוץ לחישוב, הוא משמש רק להשוואה.
         </p>
-        <p className="bg-brand-soft rounded-xl px-4 py-3 font-medium">
+        <p className="bg-brand-soft text-brand rounded-lg px-5 py-4 text-lg font-semibold">
           שווי = שטח הנכס × המחיר החציוני למ&quot;ר × מקדם מצב
         </p>
         <Table
@@ -177,8 +177,8 @@ export default function HowItWorksPage() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-xl font-semibold">{title}</h2>
+    <section className="flex flex-col gap-4 border-t pt-10">
+      <h2 className="text-2xl leading-tight font-semibold">{title}</h2>
       {children}
     </section>
   );
@@ -194,7 +194,7 @@ function Ext({ href, children }: { href: string; children: React.ReactNode }) {
 
 function List({ items }: { items: React.ReactNode[] }) {
   return (
-    <ul className="marker:text-muted-foreground flex list-disc flex-col gap-1.5 ps-5">
+    <ul className="marker:text-muted-foreground flex list-disc flex-col gap-2 ps-5">
       {items.map((item, i) => (
         <li key={i}>{item}</li>
       ))}
@@ -204,12 +204,12 @@ function List({ items }: { items: React.ReactNode[] }) {
 
 function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
   return (
-    <div className="overflow-hidden rounded-xl border">
+    <div className="bg-card overflow-hidden rounded-lg border">
       <table className="w-full text-sm">
-        <thead className="bg-muted/40 text-muted-foreground text-xs">
+        <thead className="bg-muted/60 text-muted-foreground text-xs">
           <tr>
             {head.map((h) => (
-              <th key={h} className="p-2.5 text-start font-medium">{h}</th>
+              <th key={h} className="px-4 py-3 text-start font-medium">{h}</th>
             ))}
           </tr>
         </thead>
@@ -217,7 +217,7 @@ function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) 
           {rows.map((row) => (
             <tr key={row[0]} className="border-t">
               {row.map((cell, i) => (
-                <td key={i} className="nums p-2.5">{cell}</td>
+                <td key={i} className="nums px-4 py-3">{cell}</td>
               ))}
             </tr>
           ))}

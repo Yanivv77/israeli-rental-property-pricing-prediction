@@ -3,7 +3,7 @@
 /* Tailwind v4 is CSS-first — no tailwind.config.js. Tokens below feed the
    shadcn/ui primitives (neutral base color). */
 @theme inline {
-  --font-sans: var(--font-heebo), "Assistant", system-ui, sans-serif;
+  --font-sans: var(--font-plex-hebrew), "Assistant", system-ui, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -31,6 +31,8 @@
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-soft: var(--brand-soft);
 
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -38,58 +40,101 @@
 }
 
 :root {
+  /* Neutrals carry a trace of the brand's hue: survey ink on pale paper. */
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --background: oklch(0.975 0.002 200);
+  --foreground: oklch(0.23 0.02 200);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.23 0.02 200);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.23 0.02 200);
+  --primary: oklch(0.23 0.02 200);
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.96 0.004 200);
+  --secondary-foreground: oklch(0.23 0.02 200);
+  --muted: oklch(0.96 0.004 200);
+  --muted-foreground: oklch(0.49 0.018 200);
+  --accent: oklch(0.96 0.004 200);
+  --accent-foreground: oklch(0.23 0.02 200);
   --destructive: oklch(0.577 0.245 27.325);
-  --success: oklch(0.52 0.11 162); /* teal-green — at/under fair value */
-  --warning: oklch(0.69 0.16 63); /* amber — above fair value */
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.52 0.08 185);
+  --success: oklch(0.5 0.11 160); /* green: at/under fair value */
+  --warning: oklch(0.57 0.14 50); /* orange: above fair value */
+  --border: oklch(0.915 0.005 200);
+  --input: oklch(0.84 0.012 195);
+  --ring: oklch(0.49 0.08 185);
 
-  --brand: oklch(0.52 0.08 185); /* ≈ #0F766E trust teal */
+  --brand: oklch(0.49 0.08 185); /* trust teal */
   --brand-foreground: oklch(0.985 0 0);
-  --brand-soft: oklch(0.97 0.02 185);
+  --brand-soft: oklch(0.96 0.02 185);
+
+  --chart-quiet: oklch(0.8 0.012 195); /* bars that aren't the point */
 }
 
+/* Deep ink surface. The report's verdict wears it, so everything inside reads
+   from these tokens. */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  color-scheme: dark;
+  --background: oklch(0.24 0.032 200);
+  --foreground: oklch(0.975 0.005 190);
+  --card: oklch(0.29 0.04 197);
+  --card-foreground: oklch(0.975 0.005 190);
+  --popover: oklch(0.29 0.04 197);
+  --popover-foreground: oklch(0.975 0.005 190);
+  --primary: oklch(0.975 0.005 190);
+  --primary-foreground: oklch(0.24 0.032 200);
+  --secondary: oklch(0.35 0.04 197);
+  --secondary-foreground: oklch(0.975 0.005 190);
+  --muted: oklch(0.35 0.04 197);
+  --muted-foreground: oklch(0.8 0.02 190);
+  --accent: oklch(0.35 0.04 197);
+  --accent-foreground: oklch(0.975 0.005 190);
   --destructive: oklch(0.704 0.191 22.216);
-  --success: oklch(0.7 0.13 162);
-  --warning: oklch(0.78 0.15 70);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.7 0.09 185);
+  --success: oklch(0.85 0.12 162);
+  --warning: oklch(0.83 0.12 70);
+  --border: oklch(1 0 0 / 14%);
+  --input: oklch(1 0 0 / 28%);
+  --ring: oklch(0.83 0.09 185);
 
-  --brand: oklch(0.7 0.1 185);
-  --brand-foreground: oklch(0.145 0 0);
-  --brand-soft: oklch(0.27 0.03 185);
+  --brand: oklch(0.83 0.09 185);
+  --brand-foreground: oklch(0.24 0.032 200);
+  --brand-soft: oklch(0.35 0.04 190);
+}
+
+/* Shared look of text inputs and selects. */
+@utility field {
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  background-color: var(--background);
+  outline: none;
+  transition:
+    border-color 150ms var(--ease-ui),
+    background-color 150ms var(--ease-ui),
+    box-shadow 150ms var(--ease-ui);
+  &::placeholder {
+    color: var(--muted-foreground);
+    opacity: 0.8;
+  }
+  &:hover {
+    border-color: color-mix(in oklab, var(--input), var(--foreground) 25%);
+  }
+  &:focus-visible {
+    border-color: var(--brand);
+    background-color: var(--card);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--brand) 25%, transparent);
+  }
+}
+
+/* The parcel drawing, inked in the current text color. It is centered on its own
+   middle parcel; `--map-fade` says where it dissolves. */
+@utility parcel-map {
+  inset-block-start: 50%;
+  left: 50%;
+  width: 1600px;
+  height: 900px;
+  translate: -50% -50%;
+  background-color: currentColor;
+  mask-image: url("/parcel-map.svg"), var(--map-fade, linear-gradient(#000, #000));
+  mask-composite: intersect;
 }
 
 @layer base {
@@ -99,6 +144,16 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-sans);
+  }
+  a {
+    text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  }
+  a:hover {
+    text-decoration-color: currentColor;
+  }
+  a:focus-visible,
+  summary:focus-visible {
+    @apply outline-ring rounded-xs outline-2 outline-offset-2;
   }
   /* Tabular figures everywhere money/data appears → no jitter when values change. */
   .nums {
@@ -112,7 +167,7 @@
    fully disabled under reduced-motion. */
 @media (prefers-reduced-motion: no-preference) {
   .reveal {
-    animation: reveal-in 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+    animation: reveal-in 0.5s var(--ease-ui) both;
   }
   @keyframes reveal-in {
     from {
