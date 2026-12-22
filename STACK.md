@@ -12,24 +12,24 @@
 
 | Tech | Version | Notes |
 |---|---|---|
-| Next.js | `^16.2.9` | App Router, Server Components default |
-| React | `^19.2.7` | RSC-aware |
-| React DOM | `^19.2.7` | match React |
+| Next.js | `^16.5.3` | App Router, Server Components default |
+| React | `^19.3.1` | RSC-aware |
+| React DOM | `^19.3.1` | match React |
 | TypeScript | `^6.0.3` | strict mode on |
-| Tailwind CSS | `^4.3.1` | CSS-first config in `app/globals.css` via `@theme` — **no `tailwind.config.js`** |
-| `@tailwindcss/postcss` | `^4.3.1` | match Tailwind |
+| Tailwind CSS | `^4.3.5` | CSS-first config in `app/globals.css` via `@theme` — **no `tailwind.config.js`** |
+| `@tailwindcss/postcss` | `^4.3.5` | match Tailwind |
 | shadcn/ui | CLI | always `pnpm dlx shadcn@latest` — never pin |
-| `drizzle-orm` | `^0.45.2` | ORM for **our Neon cache only** (the "fridge") |
-| `drizzle-kit` | `^0.31.10` | migration generator (`pnpm db:generate`) |
-| `@neondatabase/serverless` | `^1.1.0` | Neon HTTP driver (used via `drizzle-orm/neon-http`) |
-| Zod | `^4.4.3` | shared client + server; validates every external response |
-| `@google/genai` | `^2.8.0` | Gemini narrative (wired in prompt 03) |
-| Recharts | `^3.8.1` | charts in the report |
-| `lucide-react` | `^1.20.0` | icons (shadcn default) |
-| `clsx` + `tailwind-merge` | `^2.1.1` / `^3.6.0` | `cn()` helper |
+| `drizzle-orm` | `^0.45.4` | ORM for **our Neon cache only** (the "fridge") |
+| `drizzle-kit` | `^0.31.11` | migration generator (`pnpm db:generate`) |
+| `@neondatabase/serverless` | `^1.2.2` | Neon HTTP driver (used via `drizzle-orm/neon-http`) |
+| Zod | `^4.6.7` | shared client + server; validates every external response |
+| `@google/genai` | `^2.32.0` | Gemini narrative (wired in prompt 03) |
+| Recharts | `^3.11.3` | charts in the report |
+| `lucide-react` | `^1.94.0` | icons (shadcn default) |
+| `clsx` + `tailwind-merge` | `^2.1.1` / `^3.7.3` | `cn()` helper |
 | `class-variance-authority` | `^0.7.1` | shadcn variants |
-| ESLint | `^9.39.4` | flat config (`eslint.config.mjs`); ESLint 10 not yet supported by `eslint-plugin-react` bundled in `eslint-config-next@16` |
-| `eslint-config-next` | `^16.2.9` | match Next; consumed via its native flat configs (`/core-web-vitals`, `/typescript`) |
+| ESLint | `^9.39.5` | flat config (`eslint.config.mjs`); ESLint 10 not yet supported by `eslint-plugin-react` bundled in `eslint-config-next@16` |
+| `eslint-config-next` | `^16.5.3` | match Next; consumed via its native flat configs (`/core-web-vitals`, `/typescript`) |
 
 ## Runtime / infrastructure
 
