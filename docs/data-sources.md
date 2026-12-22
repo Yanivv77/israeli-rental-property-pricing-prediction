@@ -41,9 +41,10 @@ apart and retries only `429`, `5xx` and network errors.
   rights. Dwellings are an explicit list of types.
 - **A parcel's city is not always the address's city.** עמישב 40 is in Tel Aviv, but its
   block is registered under Givatayim, so the two codes differ and the address is right.
-  The address is wrong when the codes differ and `point_source` is `govmap_address`: "יפו" in
-  Jerusalem returns a parcel in Rahat. The geocoder drops only those. A few real border
-  addresses have that source too, and get nearby houses offered instead.
+  The address can be wrong when the codes differ and `point_source` is `govmap_address`:
+  "יפו 26" in Jerusalem returns a parcel in Rahat. The geocoder keeps such an address only
+  within 300 m of another house on the street. On 18 streets checked, the real ones were
+  within 80 m and the misplaced ones over 1 km away.
 - **Not published:** floor and exact address. Addresses come from a crosswalk and some
   parcels have none.
 
