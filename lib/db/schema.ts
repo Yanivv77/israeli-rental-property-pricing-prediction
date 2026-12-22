@@ -8,9 +8,9 @@ import {
 } from "drizzle-orm/pg-core";
 
 /**
- * OUR Neon cache ("the fridge") — NOT a wrapper over the gov APIs. Gov servers
- * are slow and rate-limited, so deals fetched per-gush are stored here and
- * served cache-first.
+ * OUR Neon cache ("the fridge") — NOT a wrapper over the source API, which is
+ * rate-limited and asks callers to cache. Deals fetched per-gush are stored
+ * here and served cache-first.
  */
 export const deals = pgTable(
   "deals",
@@ -18,13 +18,13 @@ export const deals = pgTable(
     id: text("id").primaryKey(), // stable hash of the deal (idempotent upsert)
     gush: integer("gush").notNull(),
     helka: integer("helka"),
-    polygonId: text("polygon_id"), // govmap building polygon → resolve gush from cache, skip a gov call
+    polygonId: text("polygon_id"), // unused since govmap was replaced; kept to avoid a migration
     address: text("address"),
     dealDate: timestamp("deal_date"),
     amount: integer("amount"), // ₪
     area: real("area"), // m²
     rooms: real("rooms"),
-    floor: integer("floor"),
+    floor: integer("floor"), // unused: the source doesn't publish floors
     fetchedAt: timestamp("fetched_at").defaultNow().notNull(),
   },
   (t) => [
@@ -33,7 +33,7 @@ export const deals = pgTable(
   ],
 );
 
-// freshness per block: when did we last pull this gush from gov?
+// freshness per block: when did we last pull this gush?
 export const gushSync = pgTable("gush_sync", {
   gush: integer("gush").primaryKey(),
   syncedAt: timestamp("synced_at").defaultNow().notNull(),
@@ -41,14 +41,14 @@ export const gushSync = pgTable("gush_sync", {
 
 /**
  * Address → resolved location cache. A gush mapping is permanent, so a repeat
- * search of the same address resolves point/polygon/gush from here with ZERO
- * gov calls (no geocode, no polygon lookup) — the "instant repeat search".
+ * search of the same address resolves its gush from here with ZERO source
+ * calls — the "instant repeat search".
  */
 export const geoCache = pgTable("geo_cache", {
   addr: text("addr").primaryKey(), // normalized address string
-  x: real("x").notNull(), // EPSG:3857 point
-  y: real("y").notNull(),
-  polygonId: text("polygon_id"),
+  x: real("x").notNull(), // WGS84 longitude
+  y: real("y").notNull(), // WGS84 latitude
+  polygonId: text("polygon_id"), // unused, see deals.polygonId
   gush: integer("gush"),
   helka: integer("helka"),
   city: text("city"), // parsed city → CBS rent lookup survives a cache hit

@@ -1,7 +1,7 @@
 # Israeli Real-Estate Valuation
 
 Type an Israeli address and get a **sale valuation** and an **estimated monthly
-rent** — each grounded in real government data, computed in code, and explained in
+rent** — each grounded in official Israeli data, computed in code, and explained in
 plain Hebrew. Built with Next.js (App Router), TypeScript, Tailwind v4, Neon
 Postgres, and Gemini.
 
@@ -31,11 +31,10 @@ and a Hebrew explanation that cites those exact figures — plus graceful states
 
 ```
 address
-  → geocode        govmap autocomplete → point (EPSG:3857) + parsed address
-  → resolve block  govmap deals-by-radius → building polygon
-  → deals          govmap street-deals (the nadlan sale dataset) → raw rows
-  → clean          drop typos/dupes, compute ₪/m², parse dates, stable-hash dedupe
-  → fridge         Neon, cache-first  (the block/gush is read from the deal rows)
+  → geocode        parse the text, confirm the city, look up its gush/helka
+  → deals          the block's sales, from the open copy of the Tax Authority register
+  → clean          homes only, join partial-share rows into whole sales, drop typos
+  → fridge         Neon, cache-first
   → stats          lib/stats — median/mean ₪/m², comparables, value, delta   (deterministic)
   → rent           lib/rent — CBS area-average rent by city × size            (deterministic)
   → narrative      Gemini Flash-Lite — explains the numbers in Hebrew         (no math)
@@ -46,7 +45,7 @@ Three layers, kept strictly separate:
 
 - **UI** — `app/` routes; the input form is the only client component, everything else is a Server Component.
 - **Compute** — `lib/stats` (sale valuation) and `lib/rent` (rent), both pure and deterministic, plus `lib/ai` (narrative).
-- **Data** — `lib/geo` + `lib/deals` (government sources) behind `lib/cache` + `lib/db` (the Neon "fridge").
+- **Data** — `lib/geo` + `lib/deals` (address + deals source) behind `lib/cache` + `lib/db` (the Neon "fridge").
 
 ---
 
@@ -58,34 +57,36 @@ strict "copy them verbatim, never calculate" instruction at temperature 0; the U
 renders the code-computed figures, not anything the model emits. This keeps the
 output trustworthy and the model's job narrow.
 
-**Cache-first against slow, unofficial endpoints.** The government APIs are
-reverse-engineered, rate-limited, and occasionally break. Everything is cached in
-Neon and served cache-first, so a repeat search makes **zero government calls and
-zero LLM calls**. Three tiers, each with the right invalidation strategy:
+**Cache-first.** The deals source is a free public service that asks integrators to
+cache. Everything is stored in Neon and served cache-first, so a repeat search makes
+**zero source calls and zero LLM calls**. Three tiers, each with the right invalidation strategy:
 
 | Cache | Holds | Freshness |
 |---|---|---|
 | `deals` + `gush_sync` | cleaned sale deals per block | refetched after **7 days** |
-| `geo_cache` | address → point / polygon / gush / city | 180 days (the mapping is permanent) |
+| `geo_cache` | address → gush / helka / city | 180 days, and still used past that in an outage |
 | `ai_summary` | the Gemini narrative | **content-addressed** — keyed by a hash of the numbers |
 
 The narrative cache *cannot* go stale: its key is a hash of the exact numbers it
 describes, so when deals refresh and the numbers change, the key changes and a
 fresh explanation is generated automatically.
 
-**Resilience built in.** A single throttled+retrying gateway (`lib/gov/http`)
-fronts every government call. govmap's point→gush endpoint is dead, so the block is
-derived from the deal rows themselves (which carry `gushNum`/`parcelNum`). On an
-outage, the fridge serves stale-but-useful data; raw provider errors never reach the
+**Resilience built in.** A single throttled+retrying gateway (`lib/over/http`)
+fronts every source call; it retries what is transient and fails fast on a refusal.
+On an outage, the fridge serves stale-but-useful data; raw provider errors never reach the
 UI — every outcome is a typed state.
 
 **Honest data sourcing.** Israel has no per-property rent registry (the Tax
 Authority records sales, not rent), so rent uses **Central Bureau of Statistics**
-area averages — by city for a 3-room flat, scaled to the subject's size — and the
+area averages — by city for a 3.5–4 room flat, scaled to the subject's size — and the
 page shows the source, period, and a "this is an area average" caveat. Nothing is
 presented as more precise than it is.
 
-**Type-safe boundaries.** Every external response (government + AI) is validated
+**Declarations are not sales.** The register has a row per tax declaration: a third of
+a flat is listed at a third of the price but with the full area. Rows are joined back
+into whole-home sales before any ₪/m² is computed, and lone partial shares are dropped.
+
+**Type-safe boundaries.** Every external response (deals source + AI) is validated
 with Zod at the boundary; untyped JSON never flows inward. The deterministic
 valuation math has its own assertion-based self-check.
 
@@ -106,7 +107,7 @@ estimated.
 | Data / cache | Neon Postgres + Drizzle ORM (our cache only) |
 | Validation | Zod (shared client + server) |
 | AI | Google Gemini (`@google/genai`), Flash-Lite — narrative only |
-| Sources | govmap + nadlan (sale deals) · CBS (rent) — all unofficial/public |
+| Sources | Tax Authority sales via [over.org.il](https://www.over.org.il/projects/deals) · CBS (rent) |
 | Hosting | Vercel (Node runtime) + Neon |
 
 Pinned versions in [`STACK.md`](./STACK.md); architecture and rules in
@@ -124,7 +125,7 @@ pnpm db:push                  # create the fridge tables
 pnpm dev                      # http://localhost:3000
 ```
 
-Optional env: `GEMINI_MODEL` (default `gemini-flash-lite-latest`), `GOVMAP_BASE_URL`.
+Optional env: `GEMINI_MODEL` (default `gemini-flash-lite-latest`), `OVER_BASE_URL`.
 
 | Command | Does |
 |---|---|
@@ -150,9 +151,9 @@ components/
   valuation-form.tsx       the only client component
   charts/                  Recharts trend + comparables (client-side)
 lib/
-  geo/         govmap geocoding (autocomplete → point + address)
-  deals/       govmap street-deals adapter + cleaning
-  gov/http.ts  shared throttle + retry for every government call
+  geo/         free-text address → gush/helka
+  deals/       the block's sales + cleaning
+  over/http.ts shared throttle + retry for every call to the source
   cache/       cache-first fridge (deals · geo · AI summary) — the only writer of deals
   stats/       computeStats — deterministic sale valuation
   rent/        CBS area-average rent — deterministic

@@ -1,18 +1,19 @@
 import "server-only";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
-import { govmapGeocoder } from "@/lib/geo/provider";
-import { nadlanDeals as provider } from "@/lib/deals/provider";
-import type { Address, Deal, GeoCandidate, ItmPoint } from "@/types/property";
+import { overGeocoder } from "@/lib/geo/provider";
+import { taxAuthorityDeals } from "@/lib/deals/provider";
+import type { Address, Deal, GeoCandidate, GeocodeOutcome } from "@/types/property";
 
 /**
- * The cache-first gateway to all gov data ("the fridge"): geocode → block →
- * deals, every step served from Neon before any gov call. This is the ONLY
+ * The cache-first gateway to all external data ("the fridge"): address → block
+ * → deals, every step served from Neon before any source call. This is the ONLY
  * place deals are written.
  *
- * Two caches compound so a repeat search of the same address makes ZERO gov
- * calls: `geo_cache` maps the address → point/polygon/gush (permanent), and
- * `gush_sync` + `deals` hold the block's transactions (7-day TTL).
+ * Two caches compound so a repeat search of the same address makes ZERO source
+ * calls: `geo_cache` maps the address → gush/helka, and `gush_sync` + `deals`
+ * hold the block's transactions (7-day TTL). Either one is still used past its
+ * TTL when the source is down.
  */
 const DEALS_TTL_MS = 7 * 86_400_000; // refetch deals after a week
 const GEO_TTL_MS = 180 * 86_400_000; // re-geocode occasionally to self-heal
@@ -24,7 +25,7 @@ export type Resolution =
       gush: number;
       helka: number | null;
       deals: Deal[];
-      source: "cache" | "gov";
+      source: "cache" | "live";
     }
   | { kind: "no-match" }
   | { kind: "ambiguous"; options: GeoCandidate[] }
@@ -53,14 +54,9 @@ export async function storeSummary(key: string, summary: string): Promise<void> 
 const norm = (s: string) => s.trim().replace(/\s+/g, " ");
 
 function rowToDeal(r: typeof deals.$inferSelect): Deal {
-  const { fetchedAt: _drop, ...d } = r;
-  return d;
+  const { id, gush, helka, address, dealDate, amount, area, rooms } = r;
+  return { id, gush, helka, address, dealDate, amount, area, rooms };
 }
-
-const mode = (xs: number[]): number =>
-  [...xs].sort(
-    (a, b) => xs.filter((x) => x === b).length - xs.filter((x) => x === a).length,
-  )[0];
 
 async function gushFresh(gush: number): Promise<boolean> {
   const [row] = await getDb()
@@ -81,102 +77,89 @@ async function cachedDeals(gush: number, yearsBack: number): Promise<Deal[]> {
   return rows.map(rowToDeal);
 }
 
-async function fetchStoreDeals(
-  polygonId: string,
-  yearsBack: number,
-): Promise<{ deals: Deal[]; gush: number; helka: number | null } | null> {
-  const fresh = await provider.fetchDeals(polygonId, yearsBack);
-  if (fresh.length === 0) return null;
-  const gush = mode(fresh.map((d) => d.gush));
-  const blockDeals = fresh.filter((d) => d.gush === gush);
-  const helka = blockDeals.map((d) => d.helka).find((h) => h != null) ?? null;
+async function refreshDeals(gush: number, yearsBack: number): Promise<Deal[]> {
+  const fresh = await taxAuthorityDeals.fetchDeals(gush, yearsBack);
+  if (fresh.length === 0) return [];
 
+  // Replace the block rather than merge into it: rows from an earlier pull (or
+  // an earlier source) describe the same sales under other ids and would be
+  // counted twice. One batch = one transaction.
   const db = getDb();
-  // Idempotent: id is a content hash, so a re-seen deal is a no-op.
-  await db.insert(deals).values(fresh).onConflictDoNothing({ target: deals.id });
+  const syncedAt = new Date();
+  await db.batch([
+    db.delete(deals).where(eq(deals.gush, gush)),
+    db.insert(deals).values(fresh).onConflictDoNothing({ target: deals.id }),
+    db
+      .insert(gushSync)
+      .values({ gush, syncedAt })
+      .onConflictDoUpdate({ target: gushSync.gush, set: { syncedAt } }),
+  ]);
+  return fresh;
+}
+
+type Location = { address: Address; gush: number; helka: number | null };
+
+/** Address → block, from the cache or the geocoder. */
+async function locate(
+  rawAddress: string,
+): Promise<{ ok: true; at: Location } | Extract<GeocodeOutcome, { ok: false }>> {
+  const db = getDb();
+  const addr = norm(rawAddress);
+  const [row] = await db.select().from(geoCache).where(eq(geoCache.addr, addr)).limit(1);
+  const cached: Location | null =
+    row?.gush != null
+      ? { address: { raw: rawAddress, city: row.city ?? undefined }, gush: row.gush, helka: row.helka }
+      : null;
+  if (cached && Date.now() - row.syncedAt.getTime() < GEO_TTL_MS) return { ok: true, at: cached };
+
+  let g: GeocodeOutcome;
+  try {
+    g = await overGeocoder.geocode(rawAddress);
+  } catch (err) {
+    if (cached) return { ok: true, at: cached }; // an address rarely changes block
+    throw err;
+  }
+  if (!g.ok) return g;
+
+  const { address, point, gush, helka } = g.result;
+  const geoRow = {
+    x: point.lon,
+    y: point.lat,
+    gush,
+    helka,
+    city: address.city ?? null,
+    syncedAt: new Date(),
+  };
   await db
-    .insert(gushSync)
-    .values({ gush, syncedAt: new Date() })
-    .onConflictDoUpdate({ target: gushSync.gush, set: { syncedAt: new Date() } });
-  return { deals: blockDeals, gush, helka };
+    .insert(geoCache)
+    .values({ addr, ...geoRow })
+    .onConflictDoUpdate({ target: geoCache.addr, set: geoRow });
+  return { ok: true, at: { address, gush, helka } };
 }
 
 /** Address → cached valuation data, cache-first end to end. */
-export async function resolveValuation(
-  rawAddress: string,
-  yearsBack = 2,
-): Promise<Resolution> {
-  const db = getDb();
-  const key = norm(rawAddress);
+export async function resolveValuation(rawAddress: string, yearsBack = 2): Promise<Resolution> {
+  const located = await locate(rawAddress);
+  if (!located.ok) {
+    return located.reason === "ambiguous"
+      ? { kind: "ambiguous", options: located.options }
+      : { kind: "no-match" };
+  }
+  const { address, gush, helka } = located.at;
 
-  // 1) Address cache — a hit means no geocode and no polygon lookup.
-  const [geo] = await db.select().from(geoCache).where(eq(geoCache.addr, key)).limit(1);
-
-  let address: Address;
-  let point: ItmPoint;
-  let polygonId: string | null;
-  let gush: number | null;
-  let helka: number | null;
-
-  if (geo && Date.now() - geo.syncedAt.getTime() < GEO_TTL_MS) {
-    address = { raw: rawAddress, city: geo.city ?? undefined }; // city → CBS rent
-    point = { x: geo.x, y: geo.y };
-    polygonId = geo.polygonId;
-    gush = geo.gush;
-    helka = geo.helka;
-  } else {
-    const g = await govmapGeocoder.geocode(rawAddress);
-    if (!g.ok) {
-      return g.reason === "ambiguous" ? { kind: "ambiguous", options: g.options } : { kind: "no-match" };
-    }
-    address = g.result.address;
-    point = g.result.point;
-    const block = await provider.resolveBlock(point, address.houseNumber);
-    if (!block) return { kind: "no-data", address };
-    polygonId = block.polygonId;
-    // Maybe this building is already in the fridge → learn its gush with no fetch.
-    const [k] = await db
-      .select({ gush: deals.gush, helka: deals.helka })
-      .from(deals)
-      .where(eq(deals.polygonId, polygonId))
-      .limit(1);
-    gush = k?.gush ?? null;
-    helka = k?.helka ?? null;
+  if (await gushFresh(gush)) {
+    const cached = await cachedDeals(gush, yearsBack);
+    if (cached.length) return { kind: "ok", address, gush, helka, deals: cached, source: "cache" };
   }
 
-  // 2) Deals cache-first by gush.
-  let out: Deal[] = [];
-  let source: "cache" | "gov" = "cache";
-  if (gush != null && (await gushFresh(gush))) {
-    out = await cachedDeals(gush, yearsBack);
+  let live: Deal[];
+  try {
+    live = await refreshDeals(gush, yearsBack);
+  } catch (err) {
+    const stale = await cachedDeals(gush, yearsBack);
+    if (stale.length) return { kind: "ok", address, gush, helka, deals: stale, source: "cache" };
+    throw err;
   }
-
-  // 3) Cold/stale → fetch (needs the polygon), with stale-cache fallback on outage.
-  if (out.length === 0) {
-    if (!polygonId) return { kind: "no-data", address };
-    let fetched: Awaited<ReturnType<typeof fetchStoreDeals>>;
-    try {
-      fetched = await fetchStoreDeals(polygonId, yearsBack);
-    } catch (err) {
-      if (gush != null) {
-        const stale = await cachedDeals(gush, yearsBack); // stale-but-useful
-        if (stale.length) return { kind: "ok", address, gush, helka, deals: stale, source: "cache" };
-      }
-      throw err; // orchestrator maps to a clean error state
-    }
-    if (!fetched) return { kind: "no-data", address };
-    out = fetched.deals;
-    gush = fetched.gush;
-    helka = fetched.helka;
-    source = "gov";
-  }
-
-  // 4) Remember the resolution so the next identical search is zero gov calls.
-  const geoRow = { x: point.x, y: point.y, polygonId, gush, helka, city: address.city ?? null, syncedAt: new Date() };
-  await db
-    .insert(geoCache)
-    .values({ addr: key, ...geoRow })
-    .onConflictDoUpdate({ target: geoCache.addr, set: geoRow });
-
-  return { kind: "ok", address, gush: gush!, helka, deals: out, source };
+  if (live.length === 0) return { kind: "no-data", address };
+  return { kind: "ok", address, gush, helka, deals: live, source: "live" };
 }

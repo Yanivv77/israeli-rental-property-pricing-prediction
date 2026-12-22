@@ -4,7 +4,7 @@
 >
 > **pnpm only.** Do not use `npm` or `yarn` in this repo.
 >
-> Last verified: **2026-06-18**
+> Last verified: **2026-12-22**
 
 ---
 
@@ -37,10 +37,9 @@
 |---|---|---|
 | Node.js | `>=22 LTS` | Next 16 minimum |
 | pnpm | `11.5.3` | pinned via `packageManager` field |
-| Neon Postgres | serverless | OUR cache only — **not** a wrapper over gov APIs |
+| Neon Postgres | serverless | OUR cache only — **not** a wrapper over the source API |
 | Gemini model | `gemini-3.1-pro` (narrative) | 3.1 series; the LLM only narrates, never computes |
-| govmap | public geocode endpoint | address → ITM point + gush/helka; no key (prompt 03) |
-| nadlan | public deals endpoint | recent transactions per gush; no key (prompt 03) |
+| over.org.il | public API | address → gush/helka and Tax Authority sales; no key |
 | data-gov-il MCP | dev-time only | dataset discovery via `.mcp.json`; never a runtime dependency |
 
 ---
@@ -72,6 +71,6 @@ done
 - ❌ Using `npm` or `yarn` — pnpm only.
 - ❌ Installing `next@canary` or `react@experimental` outside a spike branch.
 - ❌ Pinning `gemini-1.5-*` or `gemini-2.x` — those are superseded; use the 3.1 series.
-- ❌ Building an ORM/wrapper over the gov APIs — Drizzle is for the Neon cache only.
+- ❌ Building an ORM/wrapper over the source API — Drizzle is for the Neon cache only.
 - ❌ Adding a `tailwind.config.js` — Tailwind v4 is CSS-first.
 - ❌ Silently bumping a major version without updating this file and `ARCHITECTURE.md`.

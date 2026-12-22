@@ -9,7 +9,7 @@
 Real-estate valuation for the Israeli market. A user types an address → the app
 geocodes it to **gush/helka**, pulls recent transactions for that block, computes
 statistics deterministically, and an LLM writes a human Hebrew explanation, with
-charts. Government servers are slow and rate-limited, so fetched deals are cached
+charts. The deals source is rate-limited, so fetched deals are cached
 per-gush in our own Postgres ("the fridge") and served **cache-first**.
 
 **Core principle:** The LLM handles *language*. Deterministic code handles *numbers*. They never mix.
@@ -17,7 +17,7 @@ per-gush in our own Postgres ("the fridge") and served **cache-first**.
 ### Three layers
 - **Frontend (the waiter):** Next.js UI — address in, report + charts out.
 - **Backend (the chef):** deterministic stats + a Gemini narrative.
-- **Data engine (the supplier):** govmap geocode + nadlan deals + cleaning + cache.
+- **Data engine (the supplier):** address lookup + deals + cleaning + cache.
 
 ---
 
@@ -32,11 +32,11 @@ per-gush in our own Postgres ("the fridge") and served **cache-first**.
 | Components | shadcn/ui | Installed via CLI into `components/ui/` |
 | Charts | Recharts | report visualizations |
 | Fonts | `next/font/google` — Heebo | Hebrew-optimized, exposed as `--font-heebo` |
-| Cache DB | Neon Postgres + Drizzle | **OUR cache only** ("the fridge") — never a wrapper over gov APIs |
+| Cache DB | Neon Postgres + Drizzle | **OUR cache only** ("the fridge") — never a wrapper over the source API |
 | Validation | Zod | shared client + server; validates every external response at the boundary |
 | AI | `@google/genai`, Gemini 3.1 | narrative only — the model never computes a number |
-| Geocoding | govmap | address → ITM point + gush/helka |
-| Deals | nadlan | recent transactions per gush |
+| Geocoding | over.org.il | address → gush/helka |
+| Deals | over.org.il | Tax Authority sales per gush |
 | Dataset discovery | data-gov-il MCP (`.mcp.json`) | **dev-time only**, never a runtime dependency |
 | Package manager | **pnpm only** | pinned via `packageManager` |
 | Hosting | Vercel (app) + Neon (db) | |
@@ -47,11 +47,11 @@ See [`STACK.md`](./STACK.md) for exact pinned versions.
 
 ## 3. Hard Rules (Non-Negotiable)
 
-1. **Server-only data/AI layer.** Files under `lib/geo`, `lib/deals`, `lib/cache`, `lib/db`, `lib/ai` start with `import 'server-only'`. Never call gov APIs or Gemini from the client.
-2. **Zod at every external boundary.** Gov + AI responses are Zod-validated before they reach a component. Untyped JSON never flows inward.
+1. **Server-only data/AI layer.** Files under `lib/geo`, `lib/deals`, `lib/cache`, `lib/db`, `lib/ai` start with `import 'server-only'`. Never call the data source or Gemini from the client.
+2. **Zod at every external boundary.** Source + AI responses are Zod-validated before they reach a component. Untyped JSON never flows inward.
 3. **No internal API hops for your own Server Components.** Call the data layer directly. A route handler or Server Action is only for client-triggered work.
 4. **One thin interface per external provider** (`GeocodeProvider`, `DealsProvider`) so the source can be swapped later. That seam is allowed; a generic "data abstraction layer" is not.
-5. **Drizzle is for OUR Neon cache only.** Never build an ORM/wrapper over the gov APIs.
+5. **Drizzle is for OUR Neon cache only.** Never build an ORM/wrapper over the source API.
 6. **The LLM never does math.** All valuation numbers come from `lib/stats/`. Gemini only narrates them.
 7. **Node runtime** for anything touching the DB or Gemini.
 8. **Boring, working code** over clever abstractions.
@@ -87,8 +87,10 @@ If you catch yourself writing `ml-4`, stop and use `ms-4`.
 │   └── ui/                       # shadcn/ui primitives — added via CLI, DO NOT EDIT
 │
 ├── lib/                          # business logic, server-side
-│   ├── geo/provider.ts           # GeocodeProvider interface + govmap impl
-│   ├── deals/provider.ts         # DealsProvider interface + nadlan impl
+│   ├── over/http.ts             # throttle + retry for every source call
+│   ├── geo/parse.ts             # address text → house + street/city candidates (PURE)
+│   ├── geo/provider.ts           # GeocodeProvider interface + impl
+│   ├── deals/provider.ts         # DealsProvider interface + impl
 │   ├── cache/deals-cache.ts      # cache-first read/store (Drizzle)
 │   ├── stats/valuation.ts        # computeStats(deals, subject) — PURE, deterministic
 │   ├── ai/summary.ts             # generateSummary(stats, subject) — Gemini narrative
@@ -124,11 +126,11 @@ app/  →  components/  →  lib/
 ## 7. Module Responsibilities
 
 ### Data engine (the supplier)
-- `lib/geo/provider.ts` — `GeocodeProvider` seam; `govmapGeocoder` resolves an address to an ITM point + gush/helka.
-- `lib/deals/provider.ts` — `DealsProvider` seam; `nadlanDeals` fetches recent transactions for a gush.
-- `lib/cache/deals-cache.ts` — cache-first reads against the fridge; idempotent upserts keyed on each deal's stable hash; per-gush freshness.
-- Every gov response is Zod-validated and cleaned before it is cached or returned.
-- **Endpoints, CRS gotchas, rate limits, and ToS constraints are documented in [`docs/data-sources.md`](./docs/data-sources.md)** — prompt 03 must respect them (throttle, cache-first, no raw-data redistribution).
+- `lib/geo/provider.ts` — `GeocodeProvider` seam; `overGeocoder` resolves an address to its gush/helka.
+- `lib/deals/provider.ts` — `DealsProvider` seam; `taxAuthorityDeals` fetches a gush's home sales.
+- `lib/cache/deals-cache.ts` — cache-first reads against the fridge; each refresh replaces the gush's rows; per-gush freshness.
+- Every source response is Zod-validated and cleaned before it is cached or returned.
+- **Endpoints, rate limits and data caveats are documented in [`docs/data-sources.md`](./docs/data-sources.md).**
 
 ### Backend (the chef)
 - `lib/stats/valuation.ts` — `computeStats(deals, subject)` produces `ValuationStats` deterministically.
@@ -149,7 +151,7 @@ app/  →  components/  →  lib/
 - **TypeScript strict mode.** No `any` unless justified in a comment.
 - **Server Components by default.** Add `"use client"` only when the file needs hooks, event handlers, or browser APIs.
 - **Server Actions / route handlers** only for client-triggered work, never for a Server Component to reach its own data layer.
-- **Zod at every trust boundary**: form submissions, action inputs, and every external (gov + AI) response.
+- **Zod at every trust boundary**: form submissions, action inputs, and every external (source + AI) response.
 - **No `console.log`** in committed code.
 - **Naming**: kebab-case for files, PascalCase for components and types, camelCase for functions and variables.
 - **Imports**: absolute via the `@/` alias.
@@ -158,20 +160,20 @@ app/  →  components/  →  lib/
 
 ## 9. The Cache ("the fridge")
 
-- Reads are **cache-first**: check the fridge before any gov call.
-- `deals.id` is a stable hash of the deal so upserts are idempotent.
-- `gush_sync.synced_at` records when a block was last pulled from gov; a stale or missing row triggers a refresh.
-- The fridge is **not** a mirror of the gov API surface — it stores only the cleaned `Deal` shape we serve.
+- Reads are **cache-first**: check the fridge before any source call.
+- `deals.id` is a stable hash of the deal, which collapses exact duplicates.
+- `gush_sync.synced_at` records when a block was last pulled; a stale or missing row triggers a refresh.
+- The fridge is **not** a mirror of the source API — it stores only the cleaned `Deal` shape we serve.
 
 ---
 
 ## 10. Anti-Patterns to Reject
 
 - LLM calls inside `lib/stats/` (or letting the LLM produce any number).
-- Building an ORM/wrapper over the gov APIs (Drizzle is for the Neon cache only).
+- Building an ORM/wrapper over the source API (Drizzle is for the Neon cache only).
 - A Server Component calling our own `app/api/*` instead of the data layer directly.
-- Letting an untyped gov/AI payload reach a component (validate with Zod first).
-- Calling gov APIs or Gemini from a Client Component.
+- Letting an untyped source/AI payload reach a component (validate with Zod first).
+- Calling the data source or Gemini from a Client Component.
 - Committing test files or smoke scripts.
 - Adding a `tailwind.config.js` (Tailwind v4 is CSS-first).
 - Using `npm`/`yarn`, or `ml-*` / `mr-*` / `pl-*` / `pr-*` / `text-left` / `text-right` anywhere.
