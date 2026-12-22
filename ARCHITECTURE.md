@@ -80,6 +80,7 @@ If you catch yourself writing `ml-4`, stop and use `ms-4`.
 │   ├── layout.tsx                # dir="rtl", Heebo font
 │   ├── page.tsx                  # address input (Server Component)
 │   ├── report/page.tsx           # report view
+│   ├── how-it-works/page.tsx     # the method; import rules from lib/, never retype them
 │   ├── globals.css               # Tailwind v4 @theme config + shadcn tokens
 │   └── api/                      # route handlers — only for client-triggered work
 │
