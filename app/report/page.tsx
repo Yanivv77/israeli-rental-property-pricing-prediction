@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  ChevronDown,
   Database,
   MapPin,
   RadioTower,
@@ -14,6 +15,7 @@ import { REGISTER } from "@/lib/deals/provider";
 import { CBS_RENT, CITY_SIZE, RENT_BY_SIZE, type RentEstimate } from "@/lib/rent/cbs";
 import { FAIR_TOLERANCE, MIN_COMPS } from "@/lib/stats/valuation";
 import { PriceTrend, CompsBar } from "@/components/charts/client";
+import { Parcel } from "@/components/parcel";
 import { LinkPending } from "@/components/link-pending";
 
 type Params = Record<string, string | string[] | undefined>;
@@ -27,17 +29,17 @@ const heDate = (d: Date | null) =>
   d ? new Date(d).toLocaleDateString("he-IL", { month: "short", year: "numeric" }) : "—";
 
 const CONFIDENCE: Record<Confidence, { label: string; cls: string }> = {
-  high: { label: "ביטחון גבוה", cls: "bg-success/10 text-success" },
-  medium: { label: "ביטחון בינוני", cls: "bg-brand/10 text-brand" },
-  low: { label: "ביטחון נמוך", cls: "bg-warning/10 text-warning" },
-  insufficient: { label: "ביטחון נמוך מאוד", cls: "bg-muted text-muted-foreground" },
+  high: { label: "ביטחון גבוה", cls: "text-success" },
+  medium: { label: "ביטחון בינוני", cls: "text-brand" },
+  low: { label: "ביטחון נמוך", cls: "text-warning" },
+  insufficient: { label: "ביטחון נמוך מאוד", cls: "text-muted-foreground" },
 };
 
 function BackLink() {
   return (
     <nav className="text-muted-foreground flex items-center justify-between text-sm">
-      <Link href="/" className="hover:text-foreground inline-flex items-center gap-1 transition-colors">
-        <ArrowRight className="size-4" aria-hidden />
+      <Link href="/" className="hover:text-foreground inline-flex items-center gap-2 transition-colors">
+        <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden />
         חזרה לחיפוש
       </Link>
       <Link href="/how-it-works" className="hover:text-foreground underline underline-offset-2 transition-colors">
@@ -49,7 +51,7 @@ function BackLink() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-7 p-6">{children}</main>
+    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 pt-6 pb-16 sm:px-6">{children}</main>
   );
 }
 
@@ -98,14 +100,14 @@ function Body({
   if (report.status === "ambiguous") {
     return (
       <StateCard title="לא מצאנו בדיוק את הכתובת הזו" body="אולי התכוונתם לאחת מהכתובות האלה? לחצו עליה כדי לקבל דוח, או חזרו לחיפוש ובדקו את הרחוב, מספר הבית והעיר.">
-        <ul className="mt-3 flex flex-col gap-2">
+        <ul className="mt-6 flex flex-col gap-2">
           {report.options.map((o) => (
             <li key={o.label}>
               <Link
                 href={{ pathname: "/report", query: { ...params, address: o.label } }}
-                className="bg-muted hover:bg-brand-soft hover:text-brand flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors"
+                className="field hover:bg-brand-soft hover:text-brand flex min-h-11 items-center gap-2 px-3 py-2 text-sm"
               >
-                <MapPin className="size-4 shrink-0" aria-hidden />
+                <MapPin className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
                 <bdi>{o.label}</bdi>
                 <LinkPending />
               </Link>
@@ -139,9 +141,9 @@ function StateCard({
   children?: React.ReactNode;
 }) {
   return (
-    <section className="bg-card rounded-2xl border p-8 text-center">
-      <h1 className="text-xl font-semibold">{title}</h1>
-      <p className="text-muted-foreground mx-auto mt-2 max-w-md text-balance">{body}</p>
+    <section className="bg-card rounded-2xl border px-6 py-12 text-center sm:px-8">
+      <h1 className="text-2xl font-semibold">{title}</h1>
+      <p className="text-muted-foreground mx-auto mt-2 max-w-md leading-relaxed text-balance">{body}</p>
       <div className="text-start">{children}</div>
     </section>
   );
@@ -166,12 +168,12 @@ function Result({ report, params }: { report: Ok; params: Params }) {
 
   return (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-3">
+      <header className="mt-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
+          <h1 className="text-3xl leading-tight font-semibold">
             <bdi>{subject.address.raw}</bdi>
           </h1>
-          <p className="text-muted-foreground mt-0.5 text-sm">
+          <p className="text-muted-foreground mt-1 text-sm">
             {subject.address.city && <>{subject.address.city} · </>}
             גוש <bdi className="nums font-medium">{subject.gushHelka.gush}</bdi>
             {subject.gushHelka.helka != null && (
@@ -188,11 +190,11 @@ function Result({ report, params }: { report: Ok; params: Params }) {
 
       <HowComputed stats={stats} subject={subject} />
 
-      <section className="bg-card reveal rounded-2xl border p-6">
-        <h2 className="mb-2 font-semibold">הסבר במילים</h2>
+      <section className="bg-card reveal rounded-2xl border p-5 sm:p-6">
+        <h2 className="mb-2 text-lg font-semibold">הסבר במילים</h2>
         <p className="leading-relaxed text-pretty whitespace-pre-line">{summary}</p>
         {summaryBy === "ai" && (
-          <p className="text-muted-foreground mt-3 text-xs">
+          <p className="text-muted-foreground mt-4 text-xs leading-relaxed">
             את הפסקה כתב Gemini לפי המספרים שבדוח. הוא לא קובע את השווי ועלול לטעות בניסוח. במקרה
             של סתירה, המספרים שבדוח קובעים.
           </p>
@@ -212,15 +214,15 @@ function Result({ report, params }: { report: Ok; params: Params }) {
         estimatedValue={stats.areaSource === "input" ? stats.estimatedValue : null}
       />
 
-      <section className="bg-card reveal rounded-2xl border p-6">
-        <h2 className="mb-1 font-semibold">מחיר למ&quot;ר לאורך זמן</h2>
-        <p className="text-muted-foreground mb-4 text-sm">כל נקודה היא עסקה בגוש בשנתיים האחרונות.</p>
+      <section className="bg-card reveal rounded-2xl border p-5 sm:p-6">
+        <h2 className="mb-1 text-lg font-semibold">מחיר למ&quot;ר לאורך זמן</h2>
+        <p className="text-muted-foreground mb-6 text-sm">כל נקודה היא עסקה בגוש בשנתיים האחרונות.</p>
         <PriceTrend data={trend} median={stats.pricePerSqmMedian} />
       </section>
 
-      <section className="bg-card reveal rounded-2xl border p-6">
-        <h2 className="mb-1 font-semibold">עסקאות משוות מול הנכס</h2>
-        <p className="text-muted-foreground mb-4 text-sm">
+      <section className="bg-card reveal rounded-2xl border p-5 sm:p-6">
+        <h2 className="mb-1 text-lg font-semibold">עסקאות משוות מול הנכס</h2>
+        <p className="text-muted-foreground mb-6 text-sm">
           {subjectPpsqm != null
             ? "הקו הכתום הוא המחיר המבוקש למ\"ר; עמודות מתחתיו זולות ממנו."
             : "המחיר למ\"ר בכל אחת מהעסקאות המשוות, מול החציון."}
@@ -244,12 +246,12 @@ function Verdict({
 }) {
   const pct = stats.deltaPct;
   const assumedArea = stats.areaSource !== "input" ? stats.area : null;
-  let tone = "brand";
+  let tone = "text-brand";
   let Icon = Minus;
   let verdict: string | null = null; // stays null when there is no asking price to judge
   if (pct != null) {
-    if (pct > FAIR_TOLERANCE) { tone = "warning"; Icon = TrendingUp; verdict = `המחיר המבוקש גבוה ב‑${(pct * 100).toFixed(0)}% מהשווי המוערך`; }
-    else if (pct < -FAIR_TOLERANCE) { tone = "success"; Icon = TrendingDown; verdict = `המחיר המבוקש נמוך ב‑${(Math.abs(pct) * 100).toFixed(0)}% מהשווי המוערך`; }
+    if (pct > FAIR_TOLERANCE) { tone = "text-warning"; Icon = TrendingUp; verdict = `המחיר המבוקש גבוה ב‑${(pct * 100).toFixed(0)}% מהשווי המוערך`; }
+    else if (pct < -FAIR_TOLERANCE) { tone = "text-success"; Icon = TrendingDown; verdict = `המחיר המבוקש נמוך ב‑${(Math.abs(pct) * 100).toFixed(0)}% מהשווי המוערך`; }
     else verdict = "המחיר המבוקש תואם את השווי המוערך";
   }
   const headline =
@@ -262,58 +264,42 @@ function Verdict({
         : "שווי מוערך";
 
   return (
-    <section
-      className={`reveal rounded-2xl border p-7 ${
-        tone === "warning" ? "border-warning/30 bg-warning/5"
-        : tone === "success" ? "border-success/30 bg-success/5"
-        : "border-brand/30 bg-brand-soft"
-      }`}
-    >
+    <section className="dark bg-card text-foreground reveal relative isolate overflow-hidden rounded-2xl p-6 sm:p-8">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-muted-foreground text-sm">{headlineLabel}</p>
-          <p className="nums mt-1 text-4xl font-bold tracking-tight sm:text-5xl">
+          <p className="nums mt-2 text-4xl leading-none font-semibold sm:text-6xl sm:leading-none">
             <bdi>{headline}</bdi>
           </p>
         </div>
-        {verdict && (
-          <span
-            className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full ${
-              tone === "warning" ? "bg-warning/15 text-warning"
-              : tone === "success" ? "bg-success/15 text-success"
-              : "bg-brand/15 text-brand"
-            }`}
-          >
-            <Icon className="size-5" aria-hidden />
-          </span>
-        )}
+        <Parcel
+          icon={verdict ? Icon : undefined}
+          className={tone}
+          mapClassName="text-foreground -z-10 opacity-30 [--map-fade:radial-gradient(ellipse_min(440px,60vw)_190px_at_50%_50%,#000_10%,transparent_100%)]"
+        />
       </div>
       {verdict && (
-        <p
-          className={`mt-4 text-base font-medium ${
-            tone === "warning" ? "text-warning" : tone === "success" ? "text-success" : "text-brand"
-          }`}
-        >
-          {verdict}
-        </p>
+        <p className={`mt-6 text-lg font-medium ${tone}`}>{verdict}</p>
       )}
-      {stats.askingPrice != null && (
-        <p className="text-muted-foreground mt-1 text-sm">
-          מחיר מבוקש: <bdi className="nums font-medium">{nis(stats.askingPrice)}</bdi>
-        </p>
-      )}
-      {stats.conditionFactor !== 1 && subject.condition && (
-        <p className="text-muted-foreground mt-1 text-sm">
-          כולל התאמה למצב הנכס:{" "}
-          <span className="text-foreground font-medium">{CONDITION_LABELS[subject.condition]}</span>{" "}
-          (
-          <bdi className="nums">
-            {stats.conditionFactor > 1 ? "+" : "−"}
-            {Math.abs(Math.round((stats.conditionFactor - 1) * 100))}%
-          </bdi>
-          )
-        </p>
-      )}
+      <div className={`${verdict ? "mt-2" : "mt-6"} flex flex-col gap-1 empty:hidden`}>
+        {stats.askingPrice != null && (
+          <p className="text-muted-foreground text-sm">
+            מחיר מבוקש: <bdi className="nums font-medium">{nis(stats.askingPrice)}</bdi>
+          </p>
+        )}
+        {stats.conditionFactor !== 1 && subject.condition && (
+          <p className="text-muted-foreground text-sm">
+            כולל התאמה למצב הנכס:{" "}
+            <span className="text-foreground font-medium">{CONDITION_LABELS[subject.condition]}</span>{" "}
+            (
+            <bdi className="nums">
+              {stats.conditionFactor > 1 ? "+" : "−"}
+              {Math.abs(Math.round((stats.conditionFactor - 1) * 100))}%
+            </bdi>
+            )
+          </p>
+        )}
+      </div>
       {assumedArea != null && (
         <AreaForm params={params}>
           לא הוזן שטח, ולכן הנחנו {num(assumedArea)} מ&quot;ר: {typicalArea(stats.areaSource)}. הזינו את
@@ -332,7 +318,7 @@ const typicalArea = (source: Ok["stats"]["areaSource"]) =>
 /** Repeats the same search with an area. A plain GET form, so it works without JS. */
 function AreaForm({ params, children }: { params: Params; children: React.ReactNode }) {
   return (
-    <form action="/report" className="mt-5 border-t pt-4">
+    <form action="/report" className="mt-6 border-t pt-6">
       {Object.entries(params).map(([name, value]) =>
         name !== "area" && typeof value === "string" ? (
           <input key={name} type="hidden" name={name} value={value} />
@@ -351,11 +337,11 @@ function AreaForm({ params, children }: { params: Params; children: React.ReactN
           step="any"
           required
           placeholder='שטח במ"ר'
-          className="border-input bg-background focus-visible:border-brand focus-visible:ring-brand/30 nums h-11 w-36 rounded-lg border px-3 text-sm outline-none transition-colors focus-visible:ring-4"
+          className="field nums h-11 w-36 px-3 text-base"
         />
         <button
           type="submit"
-          className="bg-brand text-brand-foreground hover:bg-brand/90 focus-visible:ring-brand/40 h-11 rounded-lg px-4 text-sm font-semibold transition-colors outline-none focus-visible:ring-4"
+          className="bg-brand text-brand-foreground hover:bg-brand/90 focus-visible:outline-ring ease-ui h-11 rounded-lg px-4 text-base font-medium transition-[background-color,scale] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.98]"
         >
           חישוב מחדש
         </button>
@@ -388,9 +374,9 @@ function HowComputed({
   }
 
   return (
-    <section className="bg-card reveal rounded-2xl border p-6">
-      <h2 className="font-semibold">איך חושב השווי</h2>
-      <ol className="marker:text-muted-foreground mt-3 flex list-decimal flex-col gap-2 ps-5 leading-relaxed">
+    <section className="bg-card reveal rounded-2xl border p-5 sm:p-6">
+      <h2 className="text-lg font-semibold">איך חושב השווי</h2>
+      <ol className="marker:text-brand marker:font-medium mt-3 flex list-decimal flex-col gap-3 ps-5 leading-relaxed">
         <li>
           בגוש {subject.gushHelka.gush} נמצאו {stats.blockSampleSize} מכירות של דירות ובתים בשנתיים
           האחרונות.
@@ -408,9 +394,10 @@ function HowComputed({
         {area != null && stats.estimatedValue != null && (
           <li>
             מכפילים בשטח{stats.conditionFactor !== 1 && " ובמקדם של מצב הנכס"}:
-            <bdi dir="ltr" className="nums bg-muted mt-1.5 block w-fit rounded-lg px-3 py-1.5 font-medium">
+            <bdi dir="ltr" className="nums bg-brand-soft mt-3 block w-fit rounded-lg px-3 py-3 text-sm font-medium sm:px-4 sm:text-xl">
               {num(area)} × {nis(stats.pricePerSqmMedian)}
-              {stats.conditionFactor !== 1 && ` × ${stats.conditionFactor}`} = {nis(stats.estimatedValue)}
+              {stats.conditionFactor !== 1 && ` × ${stats.conditionFactor}`} ={" "}
+              <span className="text-brand font-semibold whitespace-nowrap">{nis(stats.estimatedValue)}</span>
             </bdi>
           </li>
         )}
@@ -438,41 +425,41 @@ function RentCard({
   const impliedYield =
     estimatedValue && rent.monthly ? (rent.monthly * 12) / estimatedValue : null;
   return (
-    <section className="bg-card reveal rounded-2xl border p-6">
+    <section className="bg-card reveal rounded-2xl border p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-semibold">שכר דירה חודשי משוער</h2>
-          <p className="text-muted-foreground mt-0.5 max-w-md text-sm">
+          <h2 className="text-lg font-semibold">שכר דירה חודשי משוער</h2>
+          <p className="text-muted-foreground mt-1 max-w-md text-sm leading-relaxed">
             {rent.basis === "city"
               ? `מבוסס על ממוצע הלמ"ס לדירת ${rent.citySizeGroup} חדרים ב${rent.city} (${nis(rent.cityRent)}), מותאם לגודל ${rent.sizeGroup} חדרים: ${nis(rent.cityRent)} × ${nis(rentForSize)} ÷ ${nis(CITY_SIZE.rent)}.`
               : `ממוצע ארצי לדירת ${rent.sizeGroup} חדרים — אין נתון עירוני בהלמ"ס לאזור זה.`}
             {rooms == null && ` לא הוזן מספר חדרים, ולכן הנחנו ${rent.sizeGroup}.`}
           </p>
         </div>
-        <p className="nums text-3xl font-bold tracking-tight">
+        <p className="nums text-4xl leading-none font-semibold">
           <bdi>{nis(rent.monthly)}</bdi>
         </p>
       </div>
 
       {/* The data behind the number: CBS national average rent by dwelling size. */}
-      <div className="mt-5 overflow-hidden rounded-xl border">
+      <div className="mt-6 overflow-hidden rounded-lg border">
         <table className="w-full text-sm">
-          <thead className="bg-muted/40 text-muted-foreground text-xs">
+          <thead className="bg-muted/60 text-muted-foreground text-xs">
             <tr>
-              <th className="p-2.5 text-start font-medium">גודל דירה (חדרים)</th>
-              <th className="p-2.5 text-start font-medium">שכ&quot;ד חודשי ממוצע ארצי</th>
+              <th className="px-4 py-3 text-start font-medium">גודל דירה (חדרים)</th>
+              <th className="px-4 py-3 text-start font-medium">שכ&quot;ד חודשי ממוצע ארצי</th>
             </tr>
           </thead>
           <tbody>
             {RENT_BY_SIZE.map((r) => {
               const active = r.group === rent.sizeGroup;
               return (
-                <tr key={r.group} className={`border-t ${active ? "bg-brand-soft text-brand font-semibold" : ""}`}>
-                  <td className="p-2.5">
+                <tr key={r.group} className={`border-t ${active ? "bg-brand-soft text-brand font-medium" : ""}`}>
+                  <td className="px-4 py-3">
                     <bdi>{r.group}</bdi>
                     {active && <span className="text-brand"> ←</span>}
                   </td>
-                  <td className="nums p-2.5">
+                  <td className="nums px-4 py-3">
                     <bdi>{nis(r.rent)}</bdi>
                   </td>
                 </tr>
@@ -496,7 +483,7 @@ function RentCard({
           , {CBS_RENT.period}. ממוצע אזורי — אינו הערכה לנכס הספציפי.
         </span>
         {impliedYield != null && (
-          <span className="bg-muted text-foreground rounded-md px-2.5 py-1 font-medium whitespace-nowrap">
+          <span className="text-foreground text-sm font-medium whitespace-nowrap">
             תשואה ברוטו משתמעת: <bdi className="nums">{(impliedYield * 100).toFixed(1)}%</bdi>
           </span>
         )}
@@ -517,33 +504,34 @@ function Stat({
   badge?: { label: string; cls: string };
 }) {
   return (
-    <div className="bg-card rounded-xl border p-4">
+    <div className="bg-card rounded-xl border p-4 sm:p-5">
       <p className="text-muted-foreground text-xs">{label}</p>
       {badge ? (
-        <span className={`mt-1.5 inline-block rounded-md px-2 py-0.5 text-sm font-semibold ${badge.cls}`}>
+        <p className={`mt-2 flex items-center gap-2 text-base leading-7 font-semibold ${badge.cls}`}>
+          <span className="size-2 shrink-0 rounded-full bg-current" aria-hidden />
           {badge.label}
-        </span>
+        </p>
       ) : (
-        <p className="nums mt-1 text-lg font-semibold">
+        <p className="nums mt-2 text-xl leading-7 font-semibold">
           <bdi>{value}</bdi>
         </p>
       )}
-      {sub && <p className="text-muted-foreground mt-0.5 text-xs">{sub}</p>}
+      {sub && <p className="text-muted-foreground mt-1 text-xs">{sub}</p>}
     </div>
   );
 }
 
 function SourceBadge({ source, fetchedAt }: { source: "cache" | "live"; fetchedAt: Date }) {
   return source === "cache" ? (
-    <span className="bg-brand-soft text-brand inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium">
-      <Database className="size-3.5" aria-hidden />
+    <span className="text-muted-foreground inline-flex items-center gap-2 text-xs">
+      <Database className="size-4" strokeWidth={1.5} aria-hidden />
       <span>
         נשמר אצלנו ב-<bdi>{dayInIsrael(fetchedAt)}</bdi>
       </span>
     </span>
   ) : (
-    <span className="bg-muted text-muted-foreground inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium">
-      <RadioTower className="size-3.5" aria-hidden />
+    <span className="text-muted-foreground inline-flex items-center gap-2 text-xs">
+      <RadioTower className="size-4" strokeWidth={1.5} aria-hidden />
       נשלף עכשיו מהמאגר
     </span>
   );
@@ -563,9 +551,9 @@ function DealsTables({ deals, comps, gush }: { deals: DealList; comps: DealList;
   );
   return (
     <section className="bg-card reveal overflow-hidden rounded-2xl border">
-      <div className="p-6 pb-4">
-        <h2 className="font-semibold">המכירות שנכנסו לחישוב ({comps.length})</h2>
-        <p className="text-muted-foreground mt-1 text-sm">
+      <div className="p-5 pb-4 sm:p-6 sm:pb-5">
+        <h2 className="text-lg font-semibold">המכירות שנכנסו לחישוב ({comps.length})</h2>
+        <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
           המכירה האחרונה שיש במאגר לגוש הזה היא מ<bdi>{heDate(latest)}</bdi>. המאגר עצמו נעצר
           ב-<bdi>{REGISTER.lastDeal}</bdi> (נבדק ב{REGISTER.checkedAt}), ומכירות מאוחרות יותר חסרות בו.{" "}
           <a
@@ -591,8 +579,15 @@ function DealsTables({ deals, comps, gush }: { deals: DealList; comps: DealList;
 
 function MoreDeals({ label, deals }: { label: string; deals: DealList }) {
   return (
-    <details className="border-t">
-      <summary className="hover:bg-muted/40 cursor-pointer px-6 py-3 text-sm font-medium">{label}</summary>
+    <details className="group border-t">
+      <summary className="hover:bg-muted/60 flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-sm font-medium transition-colors sm:px-6 [&::-webkit-details-marker]:hidden">
+        {label}
+        <ChevronDown
+          className="text-muted-foreground ease-ui size-4 shrink-0 transition-transform duration-200 group-open:rotate-180"
+          strokeWidth={1.5}
+          aria-hidden
+        />
+      </summary>
       <DealRows deals={deals} />
     </details>
   );
@@ -602,22 +597,25 @@ function DealRows({ deals }: { deals: DealList }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-xs sm:text-sm">
-        <thead className="text-muted-foreground bg-muted/40 text-xs">
+        <thead className="text-muted-foreground bg-muted/60 text-xs">
           <tr>
             {["תאריך", "כתובת", "חדרים", "שטח", "מחיר", '₪/מ"ר'].map((h) => (
-              <th key={h} className="px-1.5 py-3 sm:px-3 text-start font-medium whitespace-nowrap">{h}</th>
+              <th key={h} className="px-1 py-3 text-start font-medium whitespace-nowrap first:ps-3 last:pe-3 sm:px-3 sm:first:ps-6 sm:last:pe-6">{h}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {deals.map((d) => (
-            <tr key={d.id} className="border-t">
-              <td className="nums px-1.5 py-3 sm:px-3 whitespace-nowrap"><bdi>{heDate(d.dealDate)}</bdi></td>
-              <td className="px-1.5 py-3 sm:px-3"><bdi>{d.address ?? "לא ידועה"}</bdi></td>
-              <td className="nums px-1.5 py-3 sm:px-3"><bdi>{d.rooms ?? "—"}</bdi></td>
-              <td className="nums px-1.5 py-3 sm:px-3 whitespace-nowrap"><bdi>{d.area ? `${d.area} מ"ר` : "—"}</bdi></td>
-              <td className="nums px-1.5 py-3 sm:px-3 whitespace-nowrap"><bdi>{nis(d.amount)}</bdi></td>
-              <td className="nums px-1.5 py-3 sm:px-3 whitespace-nowrap font-medium">
+            <tr
+              key={d.id}
+              className="hover:bg-muted/60 border-t transition-colors [&>td]:px-1 [&>td]:py-3 [&>td:first-child]:ps-3 [&>td:last-child]:pe-3 sm:[&>td]:px-3 sm:[&>td:first-child]:ps-6 sm:[&>td:last-child]:pe-6"
+            >
+              <td className="nums text-muted-foreground whitespace-nowrap"><bdi>{heDate(d.dealDate)}</bdi></td>
+              <td><bdi>{d.address ?? "לא ידועה"}</bdi></td>
+              <td className="nums"><bdi>{d.rooms ?? "—"}</bdi></td>
+              <td className="nums whitespace-nowrap"><bdi>{d.area ? `${d.area} מ"ר` : "—"}</bdi></td>
+              <td className="nums whitespace-nowrap"><bdi>{nis(d.amount)}</bdi></td>
+              <td className="nums whitespace-nowrap font-medium">
                 <bdi>{d.amount && d.area ? nis(d.amount / d.area) : "—"}</bdi>
               </td>
             </tr>

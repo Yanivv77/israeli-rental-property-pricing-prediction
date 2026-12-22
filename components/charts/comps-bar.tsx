@@ -11,6 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { KEY_MARGIN, LineKey } from "./line-key";
 
 type CompPoint = { label: string; ppsqm: number };
 
@@ -35,14 +36,15 @@ export function CompsBar({
   return (
     <div className="h-72 w-full" dir="ltr">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 8, right: 12, bottom: 4, left: 4 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+        <BarChart data={data} margin={KEY_MARGIN}>
+          <CartesianGrid stroke="var(--border)" vertical={false} />
           <XAxis dataKey="label" tick={false} stroke="var(--border)" height={6} />
           <YAxis
             tickFormatter={compact}
             width={56}
             tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
-            stroke="var(--border)"
+            axisLine={false}
+            tickLine={false}
           />
           <Tooltip
             cursor={{ fill: "var(--muted)" }}
@@ -60,24 +62,24 @@ export function CompsBar({
             {data.map((d, i) => (
               <Cell
                 key={i}
-                fill={subject != null && d.ppsqm > subject ? "var(--muted-foreground)" : "var(--brand)"}
-                fillOpacity={0.85}
+                fill={subject != null && d.ppsqm > subject ? "var(--chart-quiet)" : "var(--brand)"}
               />
             ))}
           </Bar>
           {median != null && (
             <ReferenceLine
               y={median}
-              stroke="var(--brand)"
-              strokeDasharray="5 4"
-              label={{ value: `חציון ${full(median)}`, fontSize: 11, fill: "var(--brand)", position: subject != null && subject < median ? "insideBottomRight" : "insideTopRight" }}
+              stroke="var(--foreground)"
+              strokeDasharray="4 4"
+              label={<LineKey text={`חציון ${full(median)}`} color="var(--foreground)" dash="4 4" />}
             />
           )}
           {subject != null && (
             <ReferenceLine
               y={subject}
               stroke="var(--warning)"
-              label={{ value: `מבוקש ${full(subject)}`, fontSize: 11, fill: "var(--warning)", position: median != null && subject < median ? "insideTopRight" : "insideBottomRight" }}
+              strokeWidth={2}
+              label={<LineKey text={`מבוקש ${full(subject)}`} color="var(--warning)" slot={1} />}
             />
           )}
         </BarChart>

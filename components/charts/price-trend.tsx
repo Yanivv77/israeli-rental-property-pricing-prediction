@@ -10,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { KEY_MARGIN, LineKey } from "./line-key";
 
 type Point = { t: number; ppsqm: number; label: string };
 
@@ -58,15 +59,17 @@ export function PriceTrend({ data, median }: { data: Point[]; median: number | n
   return (
     <div className="h-72 w-full" dir="ltr">
       <ResponsiveContainer width="100%" height="100%">
-        <ScatterChart margin={{ top: 8, right: 12, bottom: 4, left: 4 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+        <ScatterChart margin={KEY_MARGIN}>
+          <CartesianGrid stroke="var(--border)" vertical={false} />
           <XAxis
             type="number"
             dataKey="t"
             domain={["dataMin", "dataMax"]}
+            padding={{ left: 12, right: 12 }}
             tickFormatter={month}
             tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
-            stroke="var(--border)"
+            tickLine={false}
+            axisLine={false}
           />
           <YAxis
             type="number"
@@ -74,18 +77,19 @@ export function PriceTrend({ data, median }: { data: Point[]; median: number | n
             tickFormatter={compact}
             width={56}
             tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
-            stroke="var(--border)"
+            tickLine={false}
+            axisLine={false}
           />
           {median != null && (
             <ReferenceLine
               y={median}
-              stroke="var(--brand)"
-              strokeDasharray="5 4"
-              label={{ value: `חציון ${full(median)}`, fontSize: 11, fill: "var(--brand)", position: "insideTopRight" }}
+              stroke="var(--foreground)"
+              strokeDasharray="4 4"
+              label={<LineKey text={`חציון ${full(median)}`} color="var(--foreground)" dash="4 4" />}
             />
           )}
           <Tooltip cursor={{ stroke: "var(--border)" }} content={<TrendTooltip />} />
-          <Scatter data={data} fill="var(--brand)" isAnimationActive={false} fillOpacity={0.7} />
+          <Scatter data={data} fill="var(--brand)" isAnimationActive={false} fillOpacity={0.6} />
         </ScatterChart>
       </ResponsiveContainer>
     </div>

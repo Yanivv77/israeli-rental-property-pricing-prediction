@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Building2 } from "lucide-react";
+import { Parcel } from "@/components/parcel";
 import { ValuationForm } from "@/components/valuation-form";
 
 /**
@@ -8,28 +9,30 @@ import { ValuationForm } from "@/components/valuation-form";
  */
 export default function HomePage() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-10 p-6">
-      <header className="flex flex-col items-center gap-4 text-center">
-        <span className="bg-brand-soft text-brand inline-flex size-12 items-center justify-center rounded-2xl">
-          <Building2 className="size-6" aria-hidden />
-        </span>
-        <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">
+    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-10 px-6 py-12">
+      <header className="relative flex flex-col items-center gap-4 text-center">
+        <Parcel
+          icon={Building2}
+          className="text-brand mb-2"
+          mapClassName="opacity-45 [--map-fade:radial-gradient(ellipse_48%_60%_at_50%_46%,#000_40%,transparent_100%),radial-gradient(ellipse_380px_210px_at_50%_calc(50%+180px),transparent_70%,#000_120%)]"
+        />
+        <h1 className="relative text-4xl leading-tight font-semibold text-balance sm:text-5xl sm:leading-tight">
           הערכת שווי נכס
         </h1>
-        <p className="text-muted-foreground max-w-md text-balance">
+        <p className="text-muted-foreground relative max-w-md leading-relaxed text-balance sm:text-lg">
           הערכה לפי מכירות אמיתיות באותו גוש. קוד מחשב את המספרים, וה-AI רק מסביר אותם
           בעברית.
         </p>
-        <Link href="/how-it-works" className="text-brand text-sm font-medium underline underline-offset-4">
+        <Link href="/how-it-works" className="text-brand relative text-sm font-medium underline underline-offset-4">
           איך זה עובד ומה ההערכה לא יודעת
         </Link>
       </header>
 
-      <section className="bg-card rounded-2xl border p-6 shadow-sm sm:p-7">
+      <section className="bg-card relative rounded-2xl border p-6 shadow-[0_1px_2px_rgb(0_0_0/0.05),0_16px_40px_-16px_rgb(0_0_0/0.12)] sm:p-8">
         <ValuationForm />
       </section>
 
-      <p className="text-muted-foreground text-center text-xs">
+      <p className="text-muted-foreground relative text-center text-xs leading-relaxed text-pretty">
         מקור הנתונים: עסקאות נדל&quot;ן של רשות המסים, מתוך המאגר הפתוח של{" "}
         <a
           href="https://www.over.org.il/projects/deals"

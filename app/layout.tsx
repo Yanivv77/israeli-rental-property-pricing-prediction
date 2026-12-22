@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { Heebo } from "next/font/google";
+import { IBM_Plex_Sans_Hebrew } from "next/font/google";
 import "./globals.css";
 
-const heebo = Heebo({
+const plexHebrew = IBM_Plex_Sans_Hebrew({
   subsets: ["hebrew", "latin"],
-  variable: "--font-heebo",
+  weight: ["400", "500", "600"],
+  variable: "--font-plex-hebrew",
   display: "swap",
 });
 
@@ -20,8 +21,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html dir="rtl" lang="he" className={heebo.variable}>
-      <body className="min-h-dvh bg-background text-foreground antialiased">
+    <html dir="rtl" lang="he" className={`${plexHebrew.variable} overflow-x-clip`}>
+      <body className="min-h-dvh overflow-x-clip bg-background text-foreground antialiased">
         {children}
       </body>
     </html>

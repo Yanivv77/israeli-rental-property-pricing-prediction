@@ -31,7 +31,7 @@ per-gush in our own Postgres ("the fridge") and served **cache-first**.
 | Styling | Tailwind CSS v4 | CSS-first config via `@theme` in `globals.css` — **no `tailwind.config.js`** |
 | Components | shadcn/ui | Installed via CLI into `components/ui/` |
 | Charts | Recharts | report visualizations |
-| Fonts | `next/font/google` — Heebo | Hebrew-optimized, exposed as `--font-heebo` |
+| Fonts | `next/font/google` — IBM Plex Sans Hebrew | Drawn for Hebrew, exposed as `--font-plex-hebrew` |
 | Cache DB | Neon Postgres + Drizzle | **OUR cache only** ("the fridge") — never a wrapper over the source API |
 | Validation | Zod | shared client + server; validates every external response at the boundary |
 | AI | `@google/genai`, Gemini 3.1 | narrative only — the model never computes a number |
@@ -66,7 +66,7 @@ See [`STACK.md`](./STACK.md) for exact pinned versions.
 2. **Never** use physical directional Tailwind classes: `ml-*`, `mr-*`, `pl-*`, `pr-*`, `left-*`, `right-*`, `text-left`, `text-right`, `border-l-*`, `border-r-*`, `rounded-l-*`, `rounded-r-*`.
 3. **Always** use logical equivalents: `ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`, `text-start`, `text-end`, `border-s-*`, `border-e-*`, `rounded-s-*`, `rounded-e-*`.
 4. Numbers, currency (₪), and English brand names render LTR inside RTL flow — wrap them in `<bdi>` when needed.
-5. Heebo is loaded via `next/font/google` in `app/layout.tsx` and applied as the default body font.
+5. IBM Plex Sans Hebrew is loaded via `next/font/google` in `app/layout.tsx` and applied as the default body font.
 
 If you catch yourself writing `ml-4`, stop and use `ms-4`.
 
@@ -77,7 +77,7 @@ If you catch yourself writing `ml-4`, stop and use `ms-4`.
 ```
 .
 ├── app/                          # Next.js App Router — routes only, thin
-│   ├── layout.tsx                # dir="rtl", Heebo font
+│   ├── layout.tsx                # dir="rtl", IBM Plex Sans Hebrew font
 │   ├── page.tsx                  # address input (Server Component)
 │   ├── report/page.tsx           # report view
 │   ├── how-it-works/page.tsx     # the method; import rules from lib/, never retype them

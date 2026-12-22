@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { Loader2, Search } from "lucide-react";
+import { ChevronDown, Loader2, Search } from "lucide-react";
 
 /**
  * Collects the address + (optional) subject
@@ -42,7 +42,7 @@ export function ValuationForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-5">
+    <form onSubmit={onSubmit} className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <label htmlFor="address" className="text-sm font-medium">
           כתובת הנכס
@@ -50,6 +50,7 @@ export function ValuationForm() {
         <div className="relative">
           <Search
             className="text-muted-foreground pointer-events-none absolute top-1/2 size-5 -translate-y-1/2 start-4"
+            strokeWidth={1.5}
             aria-hidden
           />
           <input
@@ -60,19 +61,19 @@ export function ValuationForm() {
             dir="rtl"
             autoComplete="off"
             placeholder="לדוגמה: דיזנגוף 50, תל אביב"
-            className="border-input bg-background focus-visible:border-brand focus-visible:ring-brand/30 h-14 w-full rounded-xl border ps-12 pe-4 text-base outline-none transition-colors focus-visible:ring-4"
+            className="field h-14 w-full ps-12 pe-4 text-lg"
           />
         </div>
       </div>
 
       <fieldset className="grid grid-cols-2 gap-4">
-        <legend className="text-muted-foreground mb-1 text-sm">
+        <legend className="text-muted-foreground mb-4 text-sm leading-relaxed">
           פרטי הנכס (לא חובה). השווי מחושב לפי שטח, חדרים ומצב. בלי שטח תקבלו שווי לנכס בגודל
           אופייני לגוש. מחיר מבוקש נחוץ רק להשוואה. קומה, חניה ומעלית מופיעות רק בהסבר.
         </legend>
         {FIELDS.map((f) => (
-          <div key={f.name} className="flex flex-col gap-1.5">
-            <label htmlFor={f.name} className="text-muted-foreground text-xs font-medium">
+          <div key={f.name} className="flex flex-col gap-2">
+            <label htmlFor={f.name} className="text-sm font-medium">
               {f.label}
             </label>
             <input
@@ -83,28 +84,35 @@ export function ValuationForm() {
               dir="rtl"
               placeholder={f.placeholder}
               {...f.extra}
-              className="border-input bg-background focus-visible:border-brand focus-visible:ring-brand/30 nums h-11 w-full rounded-lg border px-3 text-sm outline-none transition-colors focus-visible:ring-4"
+              className="field nums h-11 w-full px-3 text-base"
             />
           </div>
         ))}
       </fieldset>
 
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="condition" className="text-muted-foreground text-xs font-medium">
+      <div className="flex flex-col gap-2">
+        <label htmlFor="condition" className="text-sm font-medium">
           מצב הנכס (מתאים את ההערכה)
         </label>
-        <select
-          id="condition"
-          name="condition"
-          dir="rtl"
-          defaultValue=""
-          className="border-input bg-background focus-visible:border-brand focus-visible:ring-brand/30 h-11 w-full rounded-lg border px-3 text-sm outline-none transition-colors focus-visible:ring-4"
-        >
-          <option value="">לא צוין</option>
-          <option value="renovated">משופץ (+8%)</option>
-          <option value="standard">סטנדרטי</option>
-          <option value="needs_renovation">דורש שיפוץ (−12%)</option>
-        </select>
+        <div className="relative">
+          <select
+            id="condition"
+            name="condition"
+            dir="rtl"
+            defaultValue=""
+            className="field h-11 w-full appearance-none ps-3 pe-10 text-base"
+          >
+            <option value="">לא צוין</option>
+            <option value="renovated">משופץ (+8%)</option>
+            <option value="standard">סטנדרטי</option>
+            <option value="needs_renovation">דורש שיפוץ (−12%)</option>
+          </select>
+          <ChevronDown
+            className="text-muted-foreground pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2"
+            strokeWidth={1.5}
+            aria-hidden
+          />
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -114,9 +122,9 @@ export function ValuationForm() {
         ].map((t) => (
           <label
             key={t.name}
-            className="border-input has-checked:border-brand has-checked:bg-brand-soft has-checked:text-brand flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors select-none"
+            className="field has-checked:border-brand has-checked:bg-brand-soft has-checked:text-brand has-focus-visible:ring-ring flex h-11 cursor-pointer items-center gap-2 px-4 text-sm font-medium select-none has-focus-visible:ring-2"
           >
-            <input type="checkbox" name={t.name} value="1" className="accent-brand size-4" />
+            <input type="checkbox" name={t.name} value="1" className="accent-brand size-4 outline-none" />
             {t.label}
           </label>
         ))}
@@ -125,7 +133,7 @@ export function ValuationForm() {
       <button
         type="submit"
         disabled={pending}
-        className="bg-brand text-brand-foreground hover:bg-brand/90 focus-visible:ring-brand/40 mt-1 inline-flex h-13 items-center justify-center gap-2 rounded-xl px-6 text-base font-semibold transition-colors outline-none focus-visible:ring-4 disabled:opacity-60"
+        className="bg-brand text-brand-foreground hover:bg-brand/90 focus-visible:outline-ring ease-ui inline-flex h-13 items-center justify-center gap-2 rounded-lg px-6 text-lg font-medium transition-[background-color,scale] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.98] disabled:opacity-60"
       >
         {pending ? (
           <>

@@ -7,7 +7,7 @@ import dynamic from "next/dynamic";
  * dimensions, which don't exist during SSR. A sized skeleton holds the space so
  * there's no layout shift when the chart mounts.
  */
-const fallback = () => <div className="bg-muted/40 h-72 w-full animate-pulse rounded-lg" />;
+const fallback = () => <div className="bg-muted h-72 w-full animate-pulse rounded-lg" />;
 
 export const PriceTrend = dynamic(
   () => import("./price-trend").then((m) => m.PriceTrend),
