@@ -49,7 +49,7 @@ export function explain(stats: ValuationStats, subject: Subject, rent: RentEstim
     subject.floor != null ? "קומה" : null,
     subject.parking ? "חניה" : null,
     subject.elevator ? "מעלית" : null,
-  ].filter(Boolean);
+  ].filter((x) => x != null);
   const asking = `המחיר המבוקש, ${nis(stats.askingPrice)},`;
 
   return [
@@ -69,7 +69,7 @@ export function explain(stats: ValuationStats, subject: Subject, rent: RentEstim
         ? `${asking} תואם את השווי המוערך.`
         : `${asking} ${deltaPct > 0 ? "גבוה" : "נמוך"} ב-${percent(deltaPct)} מהשווי המוערך.`,
     `רמת הביטחון של ההערכה ${CONFIDENCE_HE[stats.confidence]}.`,
-    unused.length ? `פרטים שהוזנו ולא נכללו בחישוב: ${unused.join(", ")}.` : null,
+    unused.length ? `החישוב לא כולל ${new Intl.ListFormat("he").format(unused)}.` : null,
     `שכר הדירה החודשי המשוער הוא ${nis(rent.monthly)}, לפי נתוני הלמ"ס (${CBS_RENT.period}). זה ממוצע ${rent.basis === "city" ? `של ${rent.city}` : "ארצי"} לפי גודל דירה, ולא הערכה לנכס עצמו.`,
   ]
     .filter(Boolean)
