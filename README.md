@@ -23,6 +23,16 @@ a CBS-based monthly rent, ₪/m² charts, the comparable deals the numbers came 
 and a Hebrew explanation that cites those exact figures — plus graceful states for
 *no match*, *ambiguous address*, *no data*, and *service outage*.
 
+The report shows its work, so a reader can check it:
+
+- **The arithmetic.** How many sales the block had, which were similar enough to use and
+  why, and the multiplication itself (`80 × ₪55,797 × 1.08 = ₪4,820,861`).
+- **The sales.** Every sale used is listed. Those left out are one click away, with a link
+  to the block's original records.
+- **The age of the data.** When it was fetched, the block's latest sale, and the date the
+  source stops.
+- **The AI's part.** The paragraph is labelled as written by Gemini.
+
 <img src="docs/screenshots/report-desktop.png" width="820" alt="Valuation report" />
 
 ---
@@ -46,6 +56,39 @@ Three layers, kept strictly separate:
 - **UI** — `app/` routes; the input form is the only client component, everything else is a Server Component.
 - **Compute** — `lib/stats` (sale valuation) and `lib/rent` (rent), both pure and deterministic, plus `lib/ai` (narrative).
 - **Data** — `lib/geo` + `lib/deals` (address + deals source) behind `lib/cache` + `lib/db` (the Neon "fridge").
+
+### The calculation
+
+1. Take the block's sales of whole homes from the last **2 years**.
+2. Keep the similar ones: area within ±20% and rooms within ±0.5. With fewer than 3, widen to
+   ±35% / ±1, then ±50% / ±1.5, then use the whole block.
+3. `value = area × median ₪/m² × condition factor`. The factor is 1.08 for renovated, 1 for
+   standard and 0.88 for needs renovation. These are assumptions, not derived from data.
+4. Confidence counts comparables: 15+ high, 8+ medium, 3+ low, otherwise very low.
+
+[`/how-it-works`](https://israeli-rental-property-pricing-pre.vercel.app/how-it-works)
+explains this to users in Hebrew. It imports its rules from the code that applies them, so
+the page can't drift from the calculation.
+
+<img src="docs/screenshots/how-it-works.png" width="640" alt="How-it-works page (Hebrew)" />
+
+### What it doesn't know
+
+- **Sales after 17 September 2026.** The open register stopped there, when the Tax Authority
+  put its site behind a login ([details](./docs/data-sources.md)).
+- **Floor, parking, elevator, view and building age.** The form's floor, parking and elevator
+  fields only reach the explanation.
+- **Price changes over the two years.** Older sales are not adjusted for time.
+- **Its own error rate.** It has not been measured against real sales yet.
+- **Rent for a specific home.** The rent is a CBS average, not an estimate of the property.
+
+It is a statistical estimate, not an appraisal.
+
+### What happens to user input
+
+The address goes to over.org.il to find the block. The address and property details go to
+Gemini for the explanation. The address and the generated text are stored in Neon as cache.
+The app asks for no name or contact details.
 
 ---
 
@@ -147,6 +190,7 @@ vercel deploy --prod --token "$VERCEL_TOKEN" -y
 app/
   page.tsx                 home — address + property form
   report/page.tsx          report — Server Component, calls the orchestrator directly
+  how-it-works/page.tsx    the method, limits and data use, printed from the code's own rules
 components/
   valuation-form.tsx       the only client component
   charts/                  Recharts trend + comparables (client-side)
