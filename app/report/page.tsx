@@ -302,7 +302,7 @@ function RentCard({
           <h2 className="font-semibold">שכר דירה חודשי משוער</h2>
           <p className="text-muted-foreground mt-0.5 max-w-md text-sm">
             {rent.basis === "city"
-              ? `מבוסס על ממוצע הלמ"ס לדירת 3 חדרים ב${rent.city} (${nis(rent.cityRent3room)}), מותאם לגודל ${rent.sizeGroup} חדרים.`
+              ? `מבוסס על ממוצע הלמ"ס לדירת ${rent.citySizeGroup} חדרים ב${rent.city} (${nis(rent.cityRent)}), מותאם לגודל ${rent.sizeGroup} חדרים.`
               : `ממוצע ארצי לדירת ${rent.sizeGroup} חדרים — אין נתון עירוני בהלמ"ס לאזור זה.`}
           </p>
         </div>
