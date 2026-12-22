@@ -104,7 +104,7 @@ The app asks for no name or contact details.
 ## Notable engineering decisions
 
 **A hard boundary between math and language.** Valuation numbers are produced only
-in `lib/stats`/`lib/rent`. The Gemini prompt is given pre-formatted numbers and a
+in `lib/stats`/`lib/rent`. Code writes the sentences, Gemini joins them, with a
 strict "copy them verbatim, never calculate" instruction at temperature 0; the UI
 renders the code-computed figures, not anything the model emits. This keeps the
 output trustworthy and the model's job narrow.
@@ -117,7 +117,7 @@ cache. Everything is stored in Neon and served cache-first, so a repeat search m
 |---|---|---|
 | `deals` + `gush_sync` | cleaned sale deals per block | refetched after **7 days** |
 | `geo_cache` | address → gush / helka / city | 180 days, and still used past that in an outage |
-| `ai_summary` | the Gemini narrative | **content-addressed** — keyed by a hash of the numbers |
+| `ai_summary` | the Gemini narrative | **content-addressed** — keyed by a hash of the sentences |
 
 The narrative cache *cannot* go stale: its key is a hash of the exact numbers it
 describes, so when deals refresh and the numbers change, the key changes and a

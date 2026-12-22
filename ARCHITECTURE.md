@@ -94,7 +94,7 @@ If you catch yourself writing `ml-4`, stop and use `ms-4`.
 │   ├── deals/provider.ts         # DealsProvider interface + impl
 │   ├── cache/deals-cache.ts      # cache-first read/store (Drizzle)
 │   ├── stats/valuation.ts        # computeStats(deals, subject) — PURE, deterministic
-│   ├── ai/summary.ts             # generateSummary(stats, subject) — Gemini narrative
+│   ├── ai/summary.ts             # explain() writes the sentences, generateSummary() — Gemini joins them
 │   ├── db/
 │   │   ├── schema.ts             # Drizzle: deals cache + gush freshness
 │   │   └── index.ts              # Neon connection (lazy, reads DATABASE_URL)
@@ -135,7 +135,7 @@ app/  →  components/  →  lib/
 
 ### Backend (the chef)
 - `lib/stats/valuation.ts` — `computeStats(deals, subject)` produces `ValuationStats` deterministically.
-- `lib/ai/summary.ts` — `generateSummary(stats, subject)` asks Gemini for a Hebrew explanation **of the already-computed numbers**. The model never computes, never picks comps, never does arithmetic that affects output.
+- `lib/ai/summary.ts` — `explain(stats, subject, rent)` writes Hebrew sentences **from the already-computed numbers** and `generateSummary(sentences)` asks Gemini to join them. The model never computes, never picks comps, never does arithmetic that affects output.
 
 ### Frontend (the waiter)
 - `app/page.tsx` collects the address; `app/report/page.tsx` renders the result.

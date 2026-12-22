@@ -2,7 +2,7 @@ import "server-only";
 import { resolveValuation } from "@/lib/cache/deals-cache";
 import { computeStats } from "@/lib/stats/valuation";
 import { estimateRent, type RentEstimate } from "@/lib/rent/cbs";
-import { generateSummary } from "@/lib/ai/summary";
+import { explain, generateSummary } from "@/lib/ai/summary";
 import { SourceError } from "@/lib/over/http";
 import {
   SubjectInputSchema,
@@ -36,17 +36,6 @@ export type Report =
   | { status: "no-data"; address: string }
   | { status: "error"; message: string };
 
-const nis = (n: number | null) =>
-  n == null ? "—" : "₪" + new Intl.NumberFormat("he-IL").format(n);
-
-// Deterministic Hebrew fallback so a Gemini outage still ships the numbers.
-function fallbackSummary(stats: ValuationStats): string {
-  const base = `על בסיס ${stats.sampleSize} עסקאות משוות בגוש, המחיר החציוני הוא ${nis(stats.pricePerSqmMedian)} למ"ר`;
-  const home = stats.areaSource === "input" ? "לנכס" : `לנכס של ${stats.area} מ"ר`;
-  const est = stats.estimatedValue != null ? `, והשווי המוערך ${home} הוא ${nis(stats.estimatedValue)}` : "";
-  return `${base}${est}. (הסבר ה-AI אינו זמין כרגע — המספרים חושבו על ידי המערכת.)`;
-}
-
 export async function valuate(input: SubjectInput): Promise<Report> {
   const parsed = SubjectInputSchema.safeParse(input);
   if (!parsed.success) return { status: "error", message: "הקלט שהוזן אינו תקין." };
@@ -71,15 +60,17 @@ export async function valuate(input: SubjectInput): Promise<Report> {
     };
 
     const stats = computeStats(r.deals, subject);
+    if (stats.estimatedValue == null) return { status: "no-data", address: s.address };
     const rent = estimateRent(subject); // CBS area-average rent (deterministic)
 
+    const sentences = explain(stats, subject, rent);
     let summary: string;
     let summaryBy: "ai" | "code" = "ai";
     try {
-      summary = await generateSummary(stats, subject, rent);
+      summary = await generateSummary(sentences);
     } catch (err) {
       console.error("[valuate] narrative failed", err);
-      summary = fallbackSummary(stats); // AI down → ship the numbers anyway
+      summary = sentences.replaceAll("\n", " "); // AI down → the sentences stand on their own
       summaryBy = "code";
     }
 
