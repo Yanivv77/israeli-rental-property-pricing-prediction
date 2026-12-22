@@ -534,23 +534,23 @@ function MoreDeals({ label, deals }: { label: string; deals: DealList }) {
 function DealRows({ deals }: { deals: DealList }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
+      <table className="w-full text-xs sm:text-sm">
         <thead className="text-muted-foreground bg-muted/40 text-xs">
           <tr>
             {["תאריך", "כתובת", "חדרים", "שטח", "מחיר", '₪/מ"ר'].map((h) => (
-              <th key={h} className="p-3 text-start font-medium whitespace-nowrap">{h}</th>
+              <th key={h} className="px-1.5 py-3 sm:px-3 text-start font-medium whitespace-nowrap">{h}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {deals.map((d) => (
             <tr key={d.id} className="border-t">
-              <td className="nums p-3 whitespace-nowrap"><bdi>{heDate(d.dealDate)}</bdi></td>
-              <td className="p-3"><bdi>{d.address ?? "לא ידועה"}</bdi></td>
-              <td className="nums p-3"><bdi>{d.rooms ?? "—"}</bdi></td>
-              <td className="nums p-3 whitespace-nowrap"><bdi>{d.area ? `${d.area} מ"ר` : "—"}</bdi></td>
-              <td className="nums p-3 whitespace-nowrap"><bdi>{nis(d.amount)}</bdi></td>
-              <td className="nums p-3 whitespace-nowrap font-medium">
+              <td className="nums px-1.5 py-3 sm:px-3 whitespace-nowrap"><bdi>{heDate(d.dealDate)}</bdi></td>
+              <td className="px-1.5 py-3 sm:px-3"><bdi>{d.address ?? "לא ידועה"}</bdi></td>
+              <td className="nums px-1.5 py-3 sm:px-3"><bdi>{d.rooms ?? "—"}</bdi></td>
+              <td className="nums px-1.5 py-3 sm:px-3 whitespace-nowrap"><bdi>{d.area ? `${d.area} מ"ר` : "—"}</bdi></td>
+              <td className="nums px-1.5 py-3 sm:px-3 whitespace-nowrap"><bdi>{nis(d.amount)}</bdi></td>
+              <td className="nums px-1.5 py-3 sm:px-3 whitespace-nowrap font-medium">
                 <bdi>{d.amount && d.area ? nis(d.amount / d.area) : "—"}</bdi>
               </td>
             </tr>
