@@ -42,7 +42,8 @@ const nis = (n: number | null) =>
 // Deterministic Hebrew fallback so a Gemini outage still ships the numbers.
 function fallbackSummary(stats: ValuationStats): string {
   const base = `על בסיס ${stats.sampleSize} עסקאות משוות בגוש, המחיר החציוני הוא ${nis(stats.pricePerSqmMedian)} למ"ר`;
-  const est = stats.estimatedValue != null ? `, והשווי המוערך לנכס הוא ${nis(stats.estimatedValue)}` : "";
+  const home = stats.areaSource === "input" ? "לנכס" : `לנכס של ${stats.area} מ"ר`;
+  const est = stats.estimatedValue != null ? `, והשווי המוערך ${home} הוא ${nis(stats.estimatedValue)}` : "";
   return `${base}${est}. (הסבר ה-AI אינו זמין כרגע — המספרים חושבו על ידי המערכת.)`;
 }
 

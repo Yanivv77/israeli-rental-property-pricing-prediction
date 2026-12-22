@@ -19,7 +19,9 @@ const SettlementSchema = z.object({
   match: z.object({ code: z.number(), name: z.string() }).nullable(),
 });
 const StreetsSchema = z.object({
-  data: z.array(z.object({ name: z.string(), settlement_name: z.string() })),
+  data: z.array(
+    z.object({ name: z.string(), settlement_code: z.number(), settlement_name: z.string() }),
+  ),
 });
 const LookupSchema = z.object({
   data: z.array(
@@ -36,6 +38,7 @@ const LookupSchema = z.object({
               suffix: z.string().nullish(),
               lat: z.number().nullish(),
               lon: z.number().nullish(),
+              point_source: z.string().nullish(),
             }),
           )
           .nullish(),
@@ -52,6 +55,10 @@ const cityLabel = (name: string) => name.replace(/\s*-\s*/g, "-");
 
 type City = { code: number; name: string };
 
+// The one point source that misplaces addresses across the country: "יפו" in
+// Jerusalem lands in Rahat, "בורוכוב" in Givatayim lands in Hurfeish.
+const UNRELIABLE_POINTS = "govmap_address";
+
 /** Every known house on `street` in `city`, each with its parcel. */
 async function housesOn(city: City, street: string, house: number | null) {
   const { data } = await overFetch(
@@ -65,24 +72,30 @@ async function housesOn(city: City, street: string, house: number | null) {
     },
     LookupSchema,
   );
-  return data.flatMap(({ identity }) =>
-    // The source also returns same-named streets in other towns ("יפו" in
-    // Jerusalem yields a parcel in Rahat), so the settlement is checked here.
-    identity.settlement?.code === city.code
-      ? (identity.addresses ?? []).flatMap((a) =>
-          a.house != null && a.lat != null && a.lon != null
-            ? [{
-                street: a.street,
-                house: a.house,
-                suffix: a.suffix ?? null,
-                point: { lat: a.lat, lon: a.lon },
-                gush: identity.gush,
-                helka: identity.helka || null,
-              }]
-            : [],
-        )
-      : [],
-  );
+  const houses = data.flatMap(({ identity }) => {
+    // The source matches the address to the city. The parcel's own settlement is
+    // the one its block is registered under, and near a border that is often the
+    // neighbour: עמישב 40 is in Tel Aviv, on a Givatayim block. A mismatch only
+    // means a misplaced address when the point is an unreliable one.
+    const inCity = identity.settlement?.code === city.code;
+    return (identity.addresses ?? []).flatMap((a) =>
+      a.house != null &&
+      a.lat != null &&
+      a.lon != null &&
+      (inCity || a.point_source !== UNRELIABLE_POINTS)
+        ? [{
+            street: a.street,
+            house: a.house,
+            suffix: a.suffix ?? null,
+            point: { lat: a.lat, lon: a.lon },
+            gush: identity.gush,
+            helka: identity.helka || null,
+            inCity,
+          }]
+        : [],
+    );
+  });
+  return houses.sort((a, b) => Number(b.inCity) - Number(a.inCity));
 }
 
 const ambiguous = (labels: string[]): GeocodeOutcome => {
@@ -97,6 +110,7 @@ export const overGeocoder: GeocodeProvider = {
 
     const number = `${house ?? ""}${suffix ?? ""}`;
 
+    const tried = new Set<number>();
     for (const { street, city: cityText } of splits) {
       const { match: city } = await overFetch(
         "/settlements/resolve",
@@ -105,6 +119,7 @@ export const overGeocoder: GeocodeProvider = {
         { revalidate: SETTLEMENT_TTL_S },
       );
       if (!city) continue;
+      tried.add(city.code);
       const cityName = cityLabel(city.name);
 
       if (house != null) {
@@ -132,10 +147,13 @@ export const overGeocoder: GeocodeProvider = {
       // Not a street of that city, so the city was probably misread: try the next split.
     }
 
-    // No city that has this street → offer the cities that do.
+    // No city that has this street → offer the cities that do, except those just
+    // tried: that link would lead straight back here.
     const { data } = await overFetch("/nadlan/streets", { q: text.slice(0, 80), limit: 20 }, StreetsSchema);
     return ambiguous(
-      data.map((s) => `${[s.name, number].filter(Boolean).join(" ")}, ${cityLabel(s.settlement_name)}`),
+      data
+        .filter((s) => !tried.has(s.settlement_code))
+        .map((s) => `${[s.name, number].filter(Boolean).join(" ")}, ${cityLabel(s.settlement_name)}`),
     );
   },
 };

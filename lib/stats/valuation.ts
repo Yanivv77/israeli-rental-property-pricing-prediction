@@ -1,4 +1,5 @@
 import type {
+  AreaSource,
   CompsRule,
   Confidence,
   Deal,
@@ -56,19 +57,38 @@ function meanStd(xs: number[]): { mean: number | null; std: number | null } {
   return { mean, std: Math.sqrt(variance) };
 }
 
+// Without an area there is nothing to multiply, so the estimate is for a home of
+// typical size: the median area sold in the block, among homes with similar
+// rooms when there are enough of them.
+function areaFor(valid: Deal[], subject: Subject): { area: number | null; areaSource: AreaSource } {
+  const { area, rooms } = subject;
+  if (area != null) return { area, areaSource: "input" };
+  const similar =
+    rooms != null
+      ? valid.filter((d) => d.rooms != null && Math.abs(d.rooms - rooms) <= COMPS_RULES[0].roomTol)
+      : [];
+  const byRooms = similar.length >= MIN_COMPS;
+  const typical = median((byRooms ? similar : valid).flatMap((d) => d.area ?? []));
+  return {
+    area: typical != null ? Math.round(typical) : null,
+    areaSource: byRooms ? "rooms" : "block",
+  };
+}
+
 // Comparables: deals closest to the subject by area (and rooms if known).
 // Widen the tolerance until we have a usable set; fall back to the whole block.
-function selectComps(valid: Deal[], subject: Subject): { comps: Deal[]; rule: CompsRule | null } {
-  const a = subject.area;
+function selectComps(
+  valid: Deal[],
+  a: number | null,
+  rooms: number | undefined,
+): { comps: Deal[]; rule: CompsRule | null } {
   if (a == null) return { comps: valid, rule: null };
   const near = ({ areaTol, roomTol }: CompsRule) =>
     valid.filter(
       (d) =>
         d.area != null &&
         Math.abs(d.area - a) / a <= areaTol &&
-        (subject.rooms == null ||
-          d.rooms == null ||
-          Math.abs(d.rooms - subject.rooms) <= roomTol),
+        (rooms == null || d.rooms == null || Math.abs(d.rooms - rooms) <= roomTol),
     );
   for (const rule of COMPS_RULES) {
     const comps = near(rule);
@@ -77,7 +97,11 @@ function selectComps(valid: Deal[], subject: Subject): { comps: Deal[]; rule: Co
   return { comps: valid, rule: null };
 }
 
-function confidenceFor(n: number): Confidence {
+function confidenceFor(n: number, rule: CompsRule | null, areaSource: AreaSource): Confidence {
+  // No sale resembles the home: a big block doesn't make that a confident estimate.
+  if (rule == null) return "insufficient";
+  // The size is a guess, however many sales match it.
+  if (areaSource !== "input") return "low";
   if (n >= CONFIDENCE_MIN.high) return "high";
   if (n >= CONFIDENCE_MIN.medium) return "medium";
   if (n >= CONFIDENCE_MIN.low) return "low";
@@ -86,7 +110,8 @@ function confidenceFor(n: number): Confidence {
 
 export function computeStats(deals: Deal[], subject: Subject): ValuationStats {
   const valid = deals.filter((d) => ppsqm(d) != null);
-  const { comps, rule } = selectComps(valid, subject);
+  const { area, areaSource } = areaFor(valid, subject);
+  const { comps, rule } = selectComps(valid, area, subject.rooms);
 
   const compPrices = comps.map(ppsqm).filter((x): x is number => x != null);
   // Rounded before use, so multiplying the figures on screen gives the estimate.
@@ -96,12 +121,13 @@ export function computeStats(deals: Deal[], subject: Subject): ValuationStats {
 
   const conditionFactor = subject.condition ? CONDITION_FACTOR[subject.condition] : 1;
   const estimatedValue =
-    subject.area != null && med != null
-      ? Math.round(subject.area * med * conditionFactor)
-      : null;
+    area != null && med != null ? Math.round(area * med * conditionFactor) : null;
   const askingPrice = subject.askingPrice ?? null;
+  // An asking price is for this home, so it is not judged against a typical one.
   const deltaVsEstimate =
-    askingPrice != null && estimatedValue != null ? askingPrice - estimatedValue : null;
+    askingPrice != null && estimatedValue != null && areaSource === "input"
+      ? askingPrice - estimatedValue
+      : null;
   const deltaPct =
     deltaVsEstimate != null && estimatedValue ? deltaVsEstimate / estimatedValue : null;
 
@@ -111,13 +137,14 @@ export function computeStats(deals: Deal[], subject: Subject): ValuationStats {
     pricePerSqmMedian: med,
     pricePerSqmMean: mean != null ? Math.round(mean) : null,
     pricePerSqmStdDev: std != null ? Math.round(std) : null,
+    area,
+    areaSource,
     estimatedValue,
     conditionFactor,
     askingPrice,
     deltaVsEstimate,
     deltaPct,
-    // No sale resembles the home: a big block doesn't make that a confident estimate.
-    confidence: subject.area != null && rule == null ? "insufficient" : confidenceFor(comps.length),
+    confidence: confidenceFor(comps.length, rule, areaSource),
     comps,
     compsRule: rule,
   };

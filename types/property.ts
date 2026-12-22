@@ -114,6 +114,11 @@ export type SubjectInput = z.infer<typeof SubjectInputSchema>;
 export const CompsRuleSchema = z.object({ areaTol: z.number(), roomTol: z.number() });
 export type CompsRule = z.infer<typeof CompsRuleSchema>;
 
+/** Where the area behind the estimate came from: typed in, or the median of the
+ * block's sales with similar rooms, or of all its sales. */
+export const AreaSourceSchema = z.enum(["input", "rooms", "block"]);
+export type AreaSource = z.infer<typeof AreaSourceSchema>;
+
 /** Confidence tier for the valuation, driven by comparable-deal coverage. */
 export const ConfidenceSchema = z.enum(["high", "medium", "low", "insufficient"]);
 export type Confidence = z.infer<typeof ConfidenceSchema>;
@@ -128,10 +133,13 @@ export const ValuationStatsSchema = z.object({
   pricePerSqmMedian: z.number().nullable(), // median ₪/m² of the comparables
   pricePerSqmMean: z.number().nullable(),
   pricePerSqmStdDev: z.number().nullable(),
-  estimatedValue: z.number().nullable(), // subject area × median ₪/m² × condition factor
+  area: z.number().nullable(), // m² the estimate is for
+  areaSource: AreaSourceSchema,
+  estimatedValue: z.number().nullable(), // area × median ₪/m² × condition factor
   conditionFactor: z.number(), // applied condition adjustment (1 = none)
   askingPrice: z.number().nullable(), // echoed from the subject, for the narrative
-  deltaVsEstimate: z.number().nullable(), // asking − estimated (₪); >0 = above fair value
+  // asking − estimated (₪); >0 = above fair value; null when the area was assumed
+  deltaVsEstimate: z.number().nullable(),
   deltaPct: z.number().nullable(), // delta as a fraction of estimated value
   confidence: ConfidenceSchema,
   comps: z.array(DealSchema), // the deals the stats were computed from

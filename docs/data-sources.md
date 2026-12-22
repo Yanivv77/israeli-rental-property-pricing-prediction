@@ -39,8 +39,11 @@ apart and retries only `429`, `5xx` and network errors.
   `lib/deals/provider.ts` puts both back together.
 - **"מגורים" is not homes.** 99% of those rows have no room count and most are land or
   rights. Dwellings are an explicit list of types.
-- **Lookup can cross cities.** "יפו" in Jerusalem also returns a parcel in Rahat. The
-  geocoder checks the settlement code of every parcel.
+- **A parcel's city is not always the address's city.** עמישב 40 is in Tel Aviv, but its
+  block is registered under Givatayim, so the two codes differ and the address is right.
+  The address is wrong when the codes differ and `point_source` is `govmap_address`: "יפו" in
+  Jerusalem returns a parcel in Rahat. The geocoder drops only those. A few real border
+  addresses have that source too, and get nearby houses offered instead.
 - **Not published:** floor and exact address. Addresses come from a crosswalk and some
   parcels have none.
 
