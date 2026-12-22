@@ -27,7 +27,9 @@ export type Report =
       rent: RentEstimate;
       deals: Deal[];
       summary: string;
+      summaryBy: "ai" | "code";
       source: "cache" | "live";
+      fetchedAt: Date;
     }
   | { status: "ambiguous"; options: GeoCandidate[] }
   | { status: "no-match" }
@@ -50,7 +52,7 @@ export async function valuate(input: SubjectInput): Promise<Report> {
   const s = parsed.data;
 
   try {
-    const r = await resolveValuation(s.address, 2);
+    const r = await resolveValuation(s.address);
     if (r.kind === "ambiguous") return { status: "ambiguous", options: r.options };
     if (r.kind === "no-match") return { status: "no-match" };
     if (r.kind === "no-data" || r.deals.length === 0) return { status: "no-data", address: s.address };
@@ -71,14 +73,26 @@ export async function valuate(input: SubjectInput): Promise<Report> {
     const rent = estimateRent(subject); // CBS area-average rent (deterministic)
 
     let summary: string;
+    let summaryBy: "ai" | "code" = "ai";
     try {
       summary = await generateSummary(stats, subject, rent);
     } catch (err) {
       console.error("[valuate] narrative failed", err);
       summary = fallbackSummary(stats); // AI down → ship the numbers anyway
+      summaryBy = "code";
     }
 
-    return { status: "ok", subject, stats, rent, deals: r.deals, summary, source: r.source };
+    return {
+      status: "ok",
+      subject,
+      stats,
+      rent,
+      deals: r.deals,
+      summary,
+      summaryBy,
+      source: r.source,
+      fetchedAt: r.fetchedAt,
+    };
   } catch (err) {
     console.error("[valuate] failed", err);
     return {

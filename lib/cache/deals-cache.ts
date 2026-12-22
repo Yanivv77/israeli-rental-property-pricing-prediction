@@ -16,6 +16,8 @@ import type { Address, Deal, GeoCandidate, GeocodeOutcome } from "@/types/proper
  * TTL when the source is down.
  */
 const DEALS_TTL_MS = 7 * 86_400_000; // refetch deals after a week
+/** Sales older than this are ignored. */
+export const YEARS_BACK = 2;
 const GEO_TTL_MS = 180 * 86_400_000; // re-geocode occasionally to self-heal
 
 export type Resolution =
@@ -26,6 +28,7 @@ export type Resolution =
       helka: number | null;
       deals: Deal[];
       source: "cache" | "live";
+      fetchedAt: Date; // when the deals left the source
     }
   | { kind: "no-match" }
   | { kind: "ambiguous"; options: GeoCandidate[] }
@@ -58,13 +61,13 @@ function rowToDeal(r: typeof deals.$inferSelect): Deal {
   return { id, gush, helka, address, dealDate, amount, area, rooms };
 }
 
-async function gushFresh(gush: number): Promise<boolean> {
+async function lastSync(gush: number): Promise<Date | null> {
   const [row] = await getDb()
     .select({ syncedAt: gushSync.syncedAt })
     .from(gushSync)
     .where(eq(gushSync.gush, gush))
     .limit(1);
-  return !!row && Date.now() - row.syncedAt.getTime() < DEALS_TTL_MS;
+  return row?.syncedAt ?? null;
 }
 
 async function cachedDeals(gush: number, yearsBack: number): Promise<Deal[]> {
@@ -77,7 +80,7 @@ async function cachedDeals(gush: number, yearsBack: number): Promise<Deal[]> {
   return rows.map(rowToDeal);
 }
 
-async function refreshDeals(gush: number, yearsBack: number): Promise<Deal[]> {
+async function refreshDeals(gush: number, yearsBack: number, syncedAt: Date): Promise<Deal[]> {
   const fresh = await taxAuthorityDeals.fetchDeals(gush, yearsBack);
   if (fresh.length === 0) return [];
 
@@ -85,7 +88,6 @@ async function refreshDeals(gush: number, yearsBack: number): Promise<Deal[]> {
   // an earlier source) describe the same sales under other ids and would be
   // counted twice. One batch = one transaction.
   const db = getDb();
-  const syncedAt = new Date();
   await db.batch([
     db.delete(deals).where(eq(deals.gush, gush)),
     db.insert(deals).values(fresh).onConflictDoNothing({ target: deals.id }),
@@ -138,7 +140,7 @@ async function locate(
 }
 
 /** Address → cached valuation data, cache-first end to end. */
-export async function resolveValuation(rawAddress: string, yearsBack = 2): Promise<Resolution> {
+export async function resolveValuation(rawAddress: string, yearsBack = YEARS_BACK): Promise<Resolution> {
   const located = await locate(rawAddress);
   if (!located.ok) {
     return located.reason === "ambiguous"
@@ -147,19 +149,29 @@ export async function resolveValuation(rawAddress: string, yearsBack = 2): Promi
   }
   const { address, gush, helka } = located.at;
 
-  if (await gushFresh(gush)) {
+  const synced = await lastSync(gush);
+  const fromCache = async (): Promise<Resolution | null> => {
+    if (!synced) return null;
     const cached = await cachedDeals(gush, yearsBack);
-    if (cached.length) return { kind: "ok", address, gush, helka, deals: cached, source: "cache" };
+    return cached.length
+      ? { kind: "ok", address, gush, helka, deals: cached, source: "cache", fetchedAt: synced }
+      : null;
+  };
+
+  if (synced && Date.now() - synced.getTime() < DEALS_TTL_MS) {
+    const fresh = await fromCache();
+    if (fresh) return fresh;
   }
 
+  const now = new Date();
   let live: Deal[];
   try {
-    live = await refreshDeals(gush, yearsBack);
+    live = await refreshDeals(gush, yearsBack, now);
   } catch (err) {
-    const stale = await cachedDeals(gush, yearsBack);
-    if (stale.length) return { kind: "ok", address, gush, helka, deals: stale, source: "cache" };
+    const stale = await fromCache();
+    if (stale) return stale;
     throw err;
   }
   if (live.length === 0) return { kind: "no-data", address };
-  return { kind: "ok", address, gush, helka, deals: live, source: "live" };
+  return { kind: "ok", address, gush, helka, deals: live, source: "live", fetchedAt: now };
 }

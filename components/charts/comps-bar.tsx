@@ -56,21 +56,6 @@ export function CompsBar({
             }}
             formatter={(v) => [full(Number(v)), 'מחיר למ"ר']}
           />
-          {median != null && (
-            <ReferenceLine
-              y={median}
-              stroke="var(--brand)"
-              strokeDasharray="5 4"
-              label={{ value: `חציון ${compact(median)}`, fontSize: 11, fill: "var(--brand)", position: "insideTopLeft" }}
-            />
-          )}
-          {subject != null && (
-            <ReferenceLine
-              y={subject}
-              stroke="var(--warning)"
-              label={{ value: `מבוקש ${compact(subject)}`, fontSize: 11, fill: "var(--warning)", position: "insideBottomLeft" }}
-            />
-          )}
           <Bar dataKey="ppsqm" radius={[3, 3, 0, 0]} isAnimationActive={false}>
             {data.map((d, i) => (
               <Cell
@@ -80,6 +65,21 @@ export function CompsBar({
               />
             ))}
           </Bar>
+          {median != null && (
+            <ReferenceLine
+              y={median}
+              stroke="var(--brand)"
+              strokeDasharray="5 4"
+              label={{ value: `חציון ${full(median)}`, fontSize: 11, fill: "var(--brand)", position: subject != null && subject < median ? "insideBottomRight" : "insideTopRight" }}
+            />
+          )}
+          {subject != null && (
+            <ReferenceLine
+              y={subject}
+              stroke="var(--warning)"
+              label={{ value: `מבוקש ${full(subject)}`, fontSize: 11, fill: "var(--warning)", position: median != null && subject < median ? "insideTopRight" : "insideBottomRight" }}
+            />
+          )}
         </BarChart>
       </ResponsiveContainer>
     </div>

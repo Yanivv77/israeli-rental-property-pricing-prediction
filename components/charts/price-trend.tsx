@@ -81,7 +81,7 @@ export function PriceTrend({ data, median }: { data: Point[]; median: number | n
               y={median}
               stroke="var(--brand)"
               strokeDasharray="5 4"
-              label={{ value: `חציון ${compact(median)}`, fontSize: 11, fill: "var(--brand)", position: "insideTopRight" }}
+              label={{ value: `חציון ${full(median)}`, fontSize: 11, fill: "var(--brand)", position: "insideTopRight" }}
             />
           )}
           <Tooltip cursor={{ stroke: "var(--border)" }} content={<TrendTooltip />} />

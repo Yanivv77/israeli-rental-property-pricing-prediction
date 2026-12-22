@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { GoogleGenAI } from "@google/genai";
 import { getCachedSummary, storeSummary } from "@/lib/cache/deals-cache";
 import { CBS_RENT, type RentEstimate } from "@/lib/rent/cbs";
+import { FAIR_TOLERANCE } from "@/lib/stats/valuation";
 import { CONDITION_LABELS, type Subject, type ValuationStats } from "@/types/property";
 
 /**
@@ -39,9 +40,9 @@ function facts(stats: ValuationStats, subject: Subject, rent: RentEstimate): str
   const dir =
     stats.deltaPct == null
       ? null
-      : stats.deltaPct > 0.07
+      : stats.deltaPct > FAIR_TOLERANCE
         ? "גבוה מהשווי המוערך"
-        : stats.deltaPct < -0.07
+        : stats.deltaPct < -FAIR_TOLERANCE
           ? "נמוך מהשווי המוערך"
           : "תואם את השווי המוערך";
   return [

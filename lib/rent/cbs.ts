@@ -17,6 +17,7 @@ export const CBS_RENT = {
   sourceLabel: 'הלמ"ס — מחירים ממוצעים של שכר דירה, לוח 4.9',
   sourceUrl:
     "https://www.cbs.gov.il/he/subjects/Pages/מחירים-ממוצעים-של-שכר-דירה.aspx",
+  readFrom: "https://klikatnadlan.co.il/rentq32026/",
 } as const;
 
 // National average monthly rent (₪) by dwelling-size group.
@@ -26,10 +27,10 @@ export const RENT_BY_SIZE = [
   { group: "3.5–4", rent: 5497 },
   { group: "4.5+", rent: 7195 },
 ] as const;
-const CITY_SIZE = RENT_BY_SIZE[2]; // the size group the by-city figures cover
+export const CITY_SIZE = RENT_BY_SIZE[2]; // the size group the by-city figures cover
 
 // Average monthly rent (₪) for a 3.5–4 room dwelling, by city.
-const CITY_RENT: Record<string, number> = {
+export const CITY_RENT: Record<string, number> = {
   "תל אביב-יפו": 8919,
   הרצליה: 7127,
   "רמת גן": 6864,
