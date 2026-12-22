@@ -21,7 +21,8 @@ const SYSTEM = `אתה אנליסט נדל"ן ישראלי שמסביר ללקו
 3. תפקידך להסביר במילים בלבד מה השווי המוערך ומה רמת הביטחון של ההערכה. אם מופיעה ברשימה "מסקנת המערכת", הסבר גם איך המחיר המבוקש ביחס לשווי המוערך. אם היא לא מופיעה, אל תשווה למחיר מבוקש ואל תזכיר שהוא חסר. חניה, מעלית וקומה לא נכללו בחישוב: אם צוינו, כתוב שהן לא נכללו.
 4. הזכר במשפט אחד את שכר הדירה החודשי המשוער (נתון הלמ"ס) — זהו ממוצע אזורי, לא הערכה לנכס הספציפי.
 5. אסור להמליץ לקנות, למכור או לנהל משא ומתן, ואסור לתאר את המחיר כהזדמנות, מציאה, כדאי או משתלם. כתוב רק אם המחיר המבוקש גבוה, נמוך או תואם ביחס לשווי המוערך.
-6. 3 עד 5 משפטים בעברית. בלי כותרות, בלי רשימות, בלי תגיות. טון מקצועי, מאוזן וברור.`;
+6. קרא לנכס "הנכס" בלבד. אל תכתוב כתובת, רחוב, שכונה או מספר גוש.
+7. 3 עד 5 משפטים בעברית. בלי כותרות, בלי רשימות, בלי תגיות. טון מקצועי, מאוזן וברור.`;
 
 const nis = (n: number | null | undefined) =>
   n == null ? "לא ידוע" : "₪" + new Intl.NumberFormat("he-IL").format(Math.round(n));
@@ -35,7 +36,8 @@ const CONFIDENCE_HE: Record<string, string> = {
 
 // Every number the model is allowed to use, pre-formatted as the exact string
 // to copy. No formulas are shown — a formula would invite the model to redo the
-// math (which it must never do).
+// math (which it must never do). The address stays out: the text doesn't need it,
+// and the model garbled the words around it.
 function facts(stats: ValuationStats, subject: Subject, rent: RentEstimate): string {
   const assumed = stats.areaSource !== "input";
   const dir =
@@ -47,8 +49,6 @@ function facts(stats: ValuationStats, subject: Subject, rent: RentEstimate): str
           ? "נמוך מהשווי המוערך"
           : "תואם את השווי המוערך";
   return [
-    `כתובת הנכס: ${subject.address.raw}`,
-    `גוש: ${subject.gushHelka.gush}`,
     assumed
       ? `שטח: לא צוין. ההערכה היא לנכס של ${stats.area} מ"ר, השטח החציוני של נכסים${stats.areaSource === "rooms" ? " עם מספר חדרים דומה" : ""} שנמכרו בגוש. חובה לציין זאת`
       : `שטח: ${stats.area} מ"ר`,

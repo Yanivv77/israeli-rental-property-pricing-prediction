@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { parseAddress } from "@/lib/geo/parse";
 import { overFetch } from "@/lib/over/http";
-import type { GeoCandidate, GeocodeOutcome } from "@/types/property";
+import type { GeoCandidate, GeocodeOutcome, GeoPoint } from "@/types/property";
 
 /**
  * One thin seam per external provider so the source can be swapped later; the
@@ -58,6 +58,16 @@ type City = { code: number; name: string };
 // The one point source that misplaces addresses across the country: "יפו" in
 // Jerusalem lands in Rahat, "בורוכוב" in Givatayim lands in Hurfeish.
 const UNRELIABLE_POINTS = "govmap_address";
+// Real houses with such a point were within 80 m of another house on their street,
+// misplaced ones over 1 km away.
+const MAX_STRAY_M = 300;
+
+/** Metres between two points, flat-earth: exact enough within a street. */
+function metres(a: GeoPoint, b: GeoPoint): number {
+  const M_PER_DEGREE = 111_200;
+  const east = (a.lon - b.lon) * Math.cos((a.lat * Math.PI) / 180);
+  return Math.hypot(a.lat - b.lat, east) * M_PER_DEGREE;
+}
 
 /** Every known house on `street` in `city`, each with its parcel. */
 async function housesOn(city: City, street: string, house: number | null) {
@@ -75,14 +85,11 @@ async function housesOn(city: City, street: string, house: number | null) {
   const houses = data.flatMap(({ identity }) => {
     // The source matches the address to the city. The parcel's own settlement is
     // the one its block is registered under, and near a border that is often the
-    // neighbour: עמישב 40 is in Tel Aviv, on a Givatayim block. A mismatch only
-    // means a misplaced address when the point is an unreliable one.
+    // neighbour: עמישב 40 is in Tel Aviv, on a Givatayim block. A mismatch is only
+    // suspect when the point is an unreliable one.
     const inCity = identity.settlement?.code === city.code;
     return (identity.addresses ?? []).flatMap((a) =>
-      a.house != null &&
-      a.lat != null &&
-      a.lon != null &&
-      (inCity || a.point_source !== UNRELIABLE_POINTS)
+      a.house != null && a.lat != null && a.lon != null
         ? [{
             street: a.street,
             house: a.house,
@@ -91,12 +98,15 @@ async function housesOn(city: City, street: string, house: number | null) {
             gush: identity.gush,
             helka: identity.helka || null,
             inCity,
+            trusted: inCity || a.point_source !== UNRELIABLE_POINTS,
           }]
         : [],
     );
   });
   return houses.sort((a, b) => Number(b.inCity) - Number(a.inCity));
 }
+
+type House = Awaited<ReturnType<typeof housesOn>>[number];
 
 const ambiguous = (labels: string[]): GeocodeOutcome => {
   const options: GeoCandidate[] = [...new Set(labels)].slice(0, MAX_OPTIONS).map((label) => ({ label }));
@@ -122,26 +132,39 @@ export const overGeocoder: GeocodeProvider = {
       tried.add(city.code);
       const cityName = cityLabel(city.name);
 
-      if (house != null) {
-        const exact = (await housesOn(city, street, house)).filter((h) => h.house === house);
-        const hit = exact.find((h) => h.suffix === suffix) ?? exact[0];
-        if (hit) {
-          return {
-            ok: true,
-            result: {
-              address: { raw, street: hit.street, houseNumber: number, city: cityName },
-              point: hit.point,
-              gush: hit.gush,
-              helka: hit.helka,
-            },
-          };
-        }
-      }
+      const exact =
+        house != null
+          ? (await housesOn(city, street, house)).filter((h) => h.house === house)
+          : [];
+      const found = (houses: House[]): GeocodeOutcome | null => {
+        const hit = houses.find((h) => h.suffix === suffix) ?? houses[0];
+        return hit
+          ? {
+              ok: true,
+              result: {
+                address: { raw, street: hit.street, houseNumber: number, city: cityName },
+                point: hit.point,
+                gush: hit.gush,
+                helka: hit.helka,
+              },
+            }
+          : null;
+      };
+      const sure = found(exact.filter((h) => h.trusted));
+      if (sure) return sure;
+
+      // A suspect point still counts when it lies on the street itself.
+      const all = await housesOn(city, street, null);
+      const trusted = all.filter((h) => h.trusted);
+      const onStreet = (h: House) =>
+        h.trusted || trusted.some((t) => metres(t.point, h.point) <= MAX_STRAY_M);
+      const likely = found(exact.filter(onStreet));
+      if (likely) return likely;
 
       // The street exists but this house isn't registered (or none was given) →
       // offer real houses on it, nearest first.
       const wanted = house ?? 0;
-      const known = await housesOn(city, street, null);
+      const known = all.filter(onStreet);
       known.sort((a, b) => Math.abs(a.house - wanted) - Math.abs(b.house - wanted));
       if (known.length) return ambiguous(known.map((h) => `${h.street} ${h.house}, ${cityName}`));
       // Not a street of that city, so the city was probably misread: try the next split.

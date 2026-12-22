@@ -95,8 +95,8 @@ It is a statistical estimate, not an appraisal.
 
 ### What happens to user input
 
-The address goes to over.org.il to find the block. The address and property details go to
-Gemini for the explanation. The address and the generated text are stored in Neon as cache.
+The address goes to over.org.il to find the block. The property details, city and results go
+to Gemini for the explanation, without the address. The address and the generated text are stored in Neon as cache.
 The app asks for no name or contact details.
 
 ---
