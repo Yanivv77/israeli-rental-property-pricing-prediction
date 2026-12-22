@@ -69,17 +69,11 @@ function metres(a: GeoPoint, b: GeoPoint): number {
   return Math.hypot(a.lat - b.lat, east) * M_PER_DEGREE;
 }
 
-/** Every known house on `street` in `city`, each with its parcel. */
-async function housesOn(city: City, street: string, house: number | null) {
+/** The houses a lookup returns, each with its parcel, those of `city` first. */
+async function lookup(city: City, query: Record<string, string | number>) {
   const { data } = await overFetch(
     "/nadlan/lookup",
-    {
-      city: city.name,
-      street,
-      ...(house != null ? { number: house } : {}),
-      fields: "identity,addresses",
-      limit: 200,
-    },
+    { ...query, fields: "identity,addresses", limit: 200 },
     LookupSchema,
   );
   const houses = data.flatMap(({ identity }) => {
@@ -106,7 +100,11 @@ async function housesOn(city: City, street: string, house: number | null) {
   return houses.sort((a, b) => Number(b.inCity) - Number(a.inCity));
 }
 
-type House = Awaited<ReturnType<typeof housesOn>>[number];
+type House = Awaited<ReturnType<typeof lookup>>[number];
+
+/** Every known house on `street` in `city`, or only those numbered `house`. */
+const housesOn = (city: City, street: string, house: number | null) =>
+  lookup(city, { city: city.name, street, ...(house != null ? { number: house } : {}) });
 
 const ambiguous = (labels: string[]): GeocodeOutcome => {
   const options: GeoCandidate[] = [...new Set(labels)].slice(0, MAX_OPTIONS).map((label) => ({ label }));
@@ -161,11 +159,21 @@ export const overGeocoder: GeocodeProvider = {
       const likely = found(exact.filter(onStreet));
       if (likely) return likely;
 
-      // The street exists but this house isn't registered (or none was given) →
-      // offer real houses on it, nearest first.
       const wanted = house ?? 0;
       const known = all.filter(onStreet);
       known.sort((a, b) => Math.abs(a.house - wanted) - Math.abs(b.house - wanted));
+
+      // A street on a city border has each side registered in another city: עמישב 39
+      // is in Givatayim and 40, across the road, in Tel Aviv. So look for the house
+      // around its nearest neighbour, whatever its city.
+      if (house != null && known.length) {
+        const { street: name, point } = known[0];
+        const around = await lookup(city, { ...point, radius_m: MAX_STRAY_M });
+        const across = found(around.filter((h) => h.street === name && h.house === house));
+        if (across) return across;
+      }
+
+      // The house isn't registered (or none was given) → offer real ones, nearest first.
       if (known.length) return ambiguous(known.map((h) => `${h.street} ${h.house}, ${cityName}`));
       // Not a street of that city, so the city was probably misread: try the next split.
     }
