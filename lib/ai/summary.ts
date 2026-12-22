@@ -4,6 +4,7 @@ import { GoogleGenAI } from "@google/genai";
 import { getCachedSummary, storeSummary } from "@/lib/cache/deals-cache";
 import { CBS_RENT, type RentEstimate } from "@/lib/rent/cbs";
 import { FAIR_TOLERANCE } from "@/lib/stats/valuation";
+import { nis } from "@/lib/utils/format";
 import {
   CONDITION_LABELS,
   type Confidence,
@@ -25,9 +26,6 @@ const SYSTEM = `אתה עורך לשון. תקבל משפטים מוכנים ש�
 3. הישאר קרוב לניסוח המקורי. מותר לשנות סדר, לאחד משפטים קצרים ולהוסיף מילות קישור פשוטות.
 4. אסור לתאר את המחיר כהזדמנות, מציאה, כדאי או משתלם.
 5. עברית פשוטה ותקינה, 3 עד 6 משפטים, בלי כותרות ובלי רשימות.`;
-
-const nis = (n: number | null | undefined) =>
-  n == null ? "לא ידוע" : "₪" + new Intl.NumberFormat("he-IL").format(Math.round(n));
 
 const CONFIDENCE_HE: Record<Confidence, string> = {
   high: "גבוהה",

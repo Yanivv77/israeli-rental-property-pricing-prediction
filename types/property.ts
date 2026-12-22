@@ -1,37 +1,21 @@
 /**
- * Domain types for the valuation flow, defined as Zod schemas with inferred TS
- * types. Per the hard rules, every external response (gov geocode/deals + the AI
- * narrative) is Zod-validated at the boundary before it reaches a component —
- * untyped JSON never flows inward.
- *
- * These are the *cleaned* domain shapes. The raw gov/AI payload parsers (which
- * coerce strings, drop junk rows, etc.) land alongside the providers in prompts
- * 02/03 and produce values matching these schemas.
+ * Domain types for the valuation flow. What enters from outside is validated with
+ * Zod where it enters: the user's input here, the source's responses next to each
+ * provider. The rest is built by our own code from validated data, so plain types.
  */
 import { z } from "zod";
 
 /** What the user typed (Hebrew free-text), optionally split into parts. */
-export const AddressSchema = z.object({
-  raw: z.string().min(1),
-  city: z.string().optional(),
-  street: z.string().optional(),
-  houseNumber: z.string().optional(),
-});
-export type Address = z.infer<typeof AddressSchema>;
+export type Address = { raw: string; city?: string; street?: string; houseNumber?: string };
 
 /** Block / parcel identifiers — the Israeli land registry key. */
-export const GushHelkaSchema = z.object({
-  gush: z.number().int().positive(),
-  helka: z.number().int().positive().nullable(),
-  subHelka: z.number().int().nonnegative().nullable().optional(),
-});
-export type GushHelka = z.infer<typeof GushHelkaSchema>;
+type GushHelka = { gush: number; helka: number | null };
 
 /** WGS84 coordinates, degrees. */
 export type GeoPoint = { lat: number; lon: number };
 
 /** Output of geocoding: the parsed address and the registry block it sits in. */
-export type GeoResult = {
+type GeoResult = {
   address: Address;
   point: GeoPoint;
   gush: number;
@@ -48,17 +32,16 @@ export type GeocodeOutcome =
   | { ok: false; reason: "ambiguous"; options: GeoCandidate[] };
 
 /** A single cleaned transaction for a block (mirrors the cache row, sans fetchedAt). */
-export const DealSchema = z.object({
-  id: z.string(), // stable hash of the deal (idempotent upsert key)
-  gush: z.number().int(),
-  helka: z.number().int().nullable(),
-  address: z.string().nullable(),
-  dealDate: z.date().nullable(),
-  amount: z.number().int().nullable(), // ₪
-  area: z.number().nullable(), // m²
-  rooms: z.number().nullable(),
-});
-export type Deal = z.infer<typeof DealSchema>;
+export type Deal = {
+  id: string; // stable hash of the deal (idempotent upsert key)
+  gush: number;
+  helka: number | null;
+  address: string | null;
+  dealDate: Date | null;
+  amount: number | null; // ₪
+  area: number | null; // m²
+  rooms: number | null;
+};
 
 /**
  * Building condition/age — a user-set knob the comparable deals can't capture
@@ -76,18 +59,17 @@ export const CONDITION_LABELS: Record<PropertyCondition, string> = {
 };
 
 /** The property being valued (the user's subject apartment). */
-export const SubjectSchema = z.object({
-  address: AddressSchema,
-  gushHelka: GushHelkaSchema,
-  area: z.number().positive().optional(),
-  rooms: z.number().positive().optional(),
-  floor: z.number().int().optional(),
-  askingPrice: z.number().positive().optional(), // ₪ — the price to judge against the computed value
-  parking: z.boolean().optional(),
-  elevator: z.boolean().optional(),
-  condition: PropertyConditionSchema.optional(),
-});
-export type Subject = z.infer<typeof SubjectSchema>;
+export type Subject = {
+  address: Address;
+  gushHelka: GushHelka;
+  area?: number;
+  rooms?: number;
+  floor?: number;
+  askingPrice?: number; // ₪ — the price to judge against the computed value
+  parking?: boolean;
+  elevator?: boolean;
+  condition?: PropertyCondition;
+};
 
 /**
  * Raw form/searchParam input (all strings) → coerced + validated at the trust
@@ -111,38 +93,34 @@ export const SubjectInputSchema = z.object({
 export type SubjectInput = z.infer<typeof SubjectInputSchema>;
 
 /** How far a comparable may be from the subject: area as a fraction, rooms as a count. */
-export const CompsRuleSchema = z.object({ areaTol: z.number(), roomTol: z.number() });
-export type CompsRule = z.infer<typeof CompsRuleSchema>;
+export type CompsRule = { areaTol: number; roomTol: number };
 
 /** Where the area behind the estimate came from: typed in, or the median of the
  * block's sales with similar rooms, or of all its sales. */
-export const AreaSourceSchema = z.enum(["input", "rooms", "block"]);
-export type AreaSource = z.infer<typeof AreaSourceSchema>;
+export type AreaSource = "input" | "rooms" | "block";
 
 /** Confidence tier for the valuation, driven by comparable-deal coverage. */
-export const ConfidenceSchema = z.enum(["high", "medium", "low", "insufficient"]);
-export type Confidence = z.infer<typeof ConfidenceSchema>;
+export type Confidence = "high" | "medium" | "low" | "insufficient";
 
 /**
- * Deterministic statistics computed from the comparable deals. Every number
- * here is produced in code — the LLM only narrates this object (enforced in 03).
+ * Deterministic statistics computed from the comparable deals. Every number here
+ * is produced in lib/stats; the LLM only narrates them.
  */
-export const ValuationStatsSchema = z.object({
-  sampleSize: z.number().int().nonnegative(), // comparable deals used
-  blockSampleSize: z.number().int().nonnegative(), // all valid deals in the block
-  pricePerSqmMedian: z.number().nullable(), // median ₪/m² of the comparables
-  pricePerSqmMean: z.number().nullable(),
-  pricePerSqmStdDev: z.number().nullable(),
-  area: z.number().nullable(), // m² the estimate is for
-  areaSource: AreaSourceSchema,
-  estimatedValue: z.number().nullable(), // area × median ₪/m² × condition factor
-  conditionFactor: z.number(), // applied condition adjustment (1 = none)
-  askingPrice: z.number().nullable(), // echoed from the subject, for the narrative
+export type ValuationStats = {
+  sampleSize: number; // comparable deals used
+  blockSampleSize: number; // all valid deals in the block
+  pricePerSqmMedian: number | null; // median ₪/m² of the comparables
+  pricePerSqmMean: number | null;
+  pricePerSqmStdDev: number | null;
+  area: number | null; // m² the estimate is for
+  areaSource: AreaSource;
+  estimatedValue: number | null; // area × median ₪/m² × condition factor
+  conditionFactor: number; // applied condition adjustment (1 = none)
+  askingPrice: number | null; // echoed from the subject, for the narrative
   // asking − estimated (₪); >0 = above fair value; null when the area was assumed
-  deltaVsEstimate: z.number().nullable(),
-  deltaPct: z.number().nullable(), // delta as a fraction of estimated value
-  confidence: ConfidenceSchema,
-  comps: z.array(DealSchema), // the deals the stats were computed from
-  compsRule: CompsRuleSchema.nullable(), // the rule that picked them; null = every deal in the block
-});
-export type ValuationStats = z.infer<typeof ValuationStatsSchema>;
+  deltaVsEstimate: number | null;
+  deltaPct: number | null; // delta as a fraction of estimated value
+  confidence: Confidence;
+  comps: Deal[]; // the deals the stats were computed from
+  compsRule: CompsRule | null; // the rule that picked them; null = every deal in the block
+};

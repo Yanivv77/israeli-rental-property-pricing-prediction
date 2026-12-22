@@ -78,7 +78,7 @@ const total = (rows: RawDeal[]) => rows.reduce((sum, r) => sum + r.amount, 0);
  *   dropped.
  * - A sale split at the exemption ceiling is summed.
  */
-export function wholeSales(rows: RawDeal[]): RawDeal[] {
+function wholeSales(rows: RawDeal[]): RawDeal[] {
   const sales: RawDeal[] = [];
 
   const whole = Map.groupBy(rows.filter((r) => r.portion_fraction >= WHOLE), sameHomeSameDay);

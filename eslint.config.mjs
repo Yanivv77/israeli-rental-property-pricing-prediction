@@ -17,16 +17,7 @@ const eslintConfig = [
   ...typescript,
   {
     rules: {
-      // Stub signatures keep their documented params (prefixed `_`) until the
-      // real implementations land in prompts 02/03.
-      "@typescript-eslint/no-unused-vars": [
-        "error",
-        {
-          argsIgnorePattern: "^_",
-          varsIgnorePattern: "^_",
-          caughtErrorsIgnorePattern: "^_",
-        },
-      ],
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
     },
   },
 ];

@@ -11,8 +11,8 @@ Postgres, and Gemini.
 
 > **The principle the whole app is built around:** code does all the *numbers*; the
 > LLM does only the *words*. Every figure on screen is computed deterministically
-> in `lib/`. Gemini receives the finished numbers and is forbidden from doing
-> arithmetic — it only writes the human explanation.
+> in `lib/`. Code also writes the explanation's sentences; Gemini only joins them into a
+> paragraph and is forbidden from doing arithmetic.
 
 ---
 
@@ -26,7 +26,7 @@ and a Hebrew explanation that cites those exact figures — plus graceful states
 The report shows its work, so a reader can check it:
 
 - **The arithmetic.** How many sales the block had, which were similar enough to use and
-  why, and the multiplication itself (`80 × ₪55,797 × 1.08 = ₪4,820,861`).
+  why, and the multiplication itself (`80 × ₪68,056 × 1.08 = ₪5,880,038`).
 - **The sales.** Every sale used is listed. Those left out are one click away, with a link
   to the block's original records.
 - **The age of the data.** When it was fetched, the block's latest sale, and the date the
@@ -52,13 +52,13 @@ address
   → fridge         Neon, cache-first
   → stats          lib/stats — median/mean ₪/m², comparables, value, delta   (deterministic)
   → rent           lib/rent — CBS area-average rent by city × size            (deterministic)
-  → narrative      Gemini Flash-Lite — explains the numbers in Hebrew         (no math)
+  → narrative      Gemini Flash-Lite — joins the code's sentences in Hebrew   (no math)
   → report         Server Component renders it (no internal HTTP hop)
 ```
 
 Three layers, kept strictly separate:
 
-- **UI** — `app/` routes; the input form is the only client component, everything else is a Server Component.
+- **UI** — `app/` routes are Server Components; only the input form, the charts and a link spinner run on the client.
 - **Compute** — `lib/stats` (sale valuation) and `lib/rent` (rent), both pure and deterministic, plus `lib/ai` (narrative).
 - **Data** — `lib/geo` + `lib/deals` (address + deals source) behind `lib/cache` + `lib/db` (the Neon "fridge").
 
@@ -119,8 +119,8 @@ cache. Everything is stored in Neon and served cache-first, so a repeat search m
 | `geo_cache` | address → gush / helka / city | 180 days, and still used past that in an outage |
 | `ai_summary` | the Gemini narrative | **content-addressed** — keyed by a hash of the sentences |
 
-The narrative cache *cannot* go stale: its key is a hash of the exact numbers it
-describes, so when deals refresh and the numbers change, the key changes and a
+The narrative cache *cannot* go stale: its key is a hash of the exact sentences it
+rewrites, so when deals refresh and the numbers change, the key changes and a
 fresh explanation is generated automatically.
 
 **Resilience built in.** A single throttled+retrying gateway (`lib/over/http`)
@@ -139,13 +139,11 @@ a flat is listed at a third of the price but with the full area. Rows are joined
 into whole-home sales before any ₪/m² is computed, and lone partial shares are dropped.
 
 **Type-safe boundaries.** Every external response (deals source + AI) is validated
-with Zod at the boundary; untyped JSON never flows inward. The deterministic
-valuation math has its own assertion-based self-check.
+with Zod at the boundary; untyped JSON never flows inward.
 
-**Measured, not guessed.** The only marginal cost per query is the Gemini
-narrative: ~388 in + ~231 out tokens on Flash-Lite ≈ **$0.00013** (about one
-hundredth of a cent), and ~$0 on a repeat. Verified against the real API, not
-estimated.
+**Cheap to run.** The only marginal cost per query is the Gemini narrative. An earlier
+version of the prompt, measured against the real API, took ~388 in + ~231 out tokens on
+Flash-Lite ≈ **$0.00013** (about one hundredth of a cent). A repeat costs nothing.
 
 ---
 
@@ -185,11 +183,8 @@ Optional env: `GEMINI_MODEL` (default `gemini-flash-lite-latest`), `OVER_BASE_UR
 | `pnpm lint` · `pnpm typecheck` | ESLint (flat config) · strict TS |
 | `pnpm db:generate` · `pnpm db:push` | generate a migration · apply schema to Neon |
 
-Deploy to Vercel (set `DATABASE_URL` + `GEMINI_API_KEY` for Production + Preview):
-
-```bash
-vercel deploy --prod --token "$VERCEL_TOKEN" -y
-```
+Vercel deploys `main` to production and every pull request to a preview. Set `DATABASE_URL` and
+`GEMINI_API_KEY` there for both.
 
 ---
 
@@ -201,7 +196,9 @@ app/
   report/page.tsx          report — Server Component, calls the orchestrator directly
   how-it-works/page.tsx    the method, limits and data use, printed from the code's own rules
 components/
-  valuation-form.tsx       the only client component
+  valuation-form.tsx       address + property form (client)
+  parcel.tsx               the site's mark: a parcel in its block
+  link-pending.tsx         spinner on a clicked suggestion (client)
   charts/                  Recharts trend + comparables (client-side)
 lib/
   geo/         free-text address → gush/helka
@@ -213,7 +210,7 @@ lib/
   ai/          Gemini narrative (explains numbers; cached; never computes)
   valuate.ts   orchestrator: address → typed report
   db/          Drizzle schema + Neon connection
-types/property.ts          Zod domain types
+types/property.ts          domain types + validation of the user's input
 drizzle/                   generated SQL migrations (committed)
 ```
 
