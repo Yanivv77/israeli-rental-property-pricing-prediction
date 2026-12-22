@@ -1,87 +1,141 @@
 import "server-only";
 import { z } from "zod";
-import { govFetch } from "@/lib/gov/http";
-import type { Address, GeocodeOutcome } from "@/types/property";
+import { parseAddress } from "@/lib/geo/parse";
+import { overFetch } from "@/lib/over/http";
+import type { GeoCandidate, GeocodeOutcome } from "@/types/property";
 
 /**
- * One thin seam per external provider so the source can be swapped later.
- * govmap is the default geocoder; the interface is the only thing the rest of
- * the app depends on.
+ * One thin seam per external provider so the source can be swapped later; the
+ * interface is the only thing the rest of the app depends on.
  */
 export interface GeocodeProvider {
-  // address (Hebrew free-text) → EPSG:3857 point + parsed address, or a typed
+  // address (Hebrew free text) → its land-registry block, or a typed
   // "needs disambiguation" / "no match" rather than a guess.
   geocode(address: string): Promise<GeocodeOutcome>;
 }
 
 // Boundary validation: only the fields we rely on, the rest is ignored.
-const AutocompleteSchema = z.object({
-  results: z
-    .array(
-      z.object({
-        id: z.string().optional(),
-        text: z.string(),
-        type: z.string().optional(),
-        score: z.number().optional(),
-        shape: z.string().optional(),
+const SettlementSchema = z.object({
+  match: z.object({ code: z.number(), name: z.string() }).nullable(),
+});
+const StreetsSchema = z.object({
+  data: z.array(z.object({ name: z.string(), settlement_name: z.string() })),
+});
+const LookupSchema = z.object({
+  data: z.array(
+    z.object({
+      identity: z.object({
+        gush: z.number().int().positive(),
+        helka: z.number().int().nonnegative(),
+        settlement: z.object({ code: z.number().nullish() }).nullish(),
+        addresses: z
+          .array(
+            z.object({
+              street: z.string(),
+              house: z.number().nullish(),
+              suffix: z.string().nullish(),
+              lat: z.number().nullish(),
+              lon: z.number().nullish(),
+            }),
+          )
+          .nullish(),
       }),
-    )
-    .default([]),
+    }),
+  ),
 });
 
-const POINT_RE = /POINT\(([-\d.]+)\s+([-\d.]+)\)/;
+const MAX_OPTIONS = 5;
+const SETTLEMENT_TTL_S = 30 * 86_400; // names are stable; the endpoint can take 15s
 
-// govmap `id` is pipe-delimited, e.g. "address|ADDR|537|דיזנגוף|50|תל אביב".
-function parseAddress(raw: string, id: string | undefined, text: string): Address {
-  const p = id?.split("|") ?? [];
-  return {
-    raw,
-    street: p[3] || undefined,
-    houseNumber: p[4] || undefined,
-    city: p[5] || text.split(/\s+/).slice(-1)[0] || undefined,
-  };
+// The register writes "תל אביב -יפו".
+const cityLabel = (name: string) => name.replace(/\s*-\s*/g, "-");
+
+type City = { code: number; name: string };
+
+/** Every known house on `street` in `city`, each with its parcel. */
+async function housesOn(city: City, street: string, house: number | null) {
+  const { data } = await overFetch(
+    "/nadlan/lookup",
+    {
+      city: city.name,
+      street,
+      ...(house != null ? { number: house } : {}),
+      fields: "identity,addresses",
+      limit: 200,
+    },
+    LookupSchema,
+  );
+  return data.flatMap(({ identity }) =>
+    // The source also returns same-named streets in other towns ("יפו" in
+    // Jerusalem yields a parcel in Rahat), so the settlement is checked here.
+    identity.settlement?.code === city.code
+      ? (identity.addresses ?? []).flatMap((a) =>
+          a.house != null && a.lat != null && a.lon != null
+            ? [{
+                street: a.street,
+                house: a.house,
+                suffix: a.suffix ?? null,
+                point: { lat: a.lat, lon: a.lon },
+                gush: identity.gush,
+                helka: identity.helka || null,
+              }]
+            : [],
+        )
+      : [],
+  );
 }
 
-export const govmapGeocoder: GeocodeProvider = {
+const ambiguous = (labels: string[]): GeocodeOutcome => {
+  const options: GeoCandidate[] = [...new Set(labels)].slice(0, MAX_OPTIONS).map((label) => ({ label }));
+  return options.length ? { ok: false, reason: "ambiguous", options } : { ok: false, reason: "no-match" };
+};
+
+export const overGeocoder: GeocodeProvider = {
   async geocode(raw) {
-    const query = raw.trim();
-    const json = await govFetch("/search-service/autocomplete", {
-      method: "POST",
-      body: { searchText: query, language: "he", isAccurate: false, maxResults: 10 },
-    });
-    const { results } = AutocompleteSchema.parse(json);
+    const { text, house, suffix, splits } = parseAddress(raw);
+    if (!text) return { ok: false, reason: "no-match" };
 
-    // Only precise street-address hits carry a usable point.
-    const addrs = results
-      .filter((r) => r.type === "address" && POINT_RE.test(r.shape ?? ""))
-      .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    const number = `${house ?? ""}${suffix ?? ""}`;
 
-    if (addrs.length === 0) {
-      // Street/settlement-level hits but no exact address → ask for a house number.
-      const coarse = results.filter((r) => r.type !== "address").slice(0, 5);
-      return coarse.length
-        ? { ok: false, reason: "ambiguous", options: coarse.map((r) => ({ label: r.text })) }
-        : { ok: false, reason: "no-match" };
+    for (const { street, city: cityText } of splits) {
+      const { match: city } = await overFetch(
+        "/settlements/resolve",
+        { q: cityText },
+        SettlementSchema,
+        { revalidate: SETTLEMENT_TTL_S },
+      );
+      if (!city) continue;
+      const cityName = cityLabel(city.name);
+
+      if (house != null) {
+        const exact = (await housesOn(city, street, house)).filter((h) => h.house === house);
+        const hit = exact.find((h) => h.suffix === suffix) ?? exact[0];
+        if (hit) {
+          return {
+            ok: true,
+            result: {
+              address: { raw, street: hit.street, houseNumber: number, city: cityName },
+              point: hit.point,
+              gush: hit.gush,
+              helka: hit.helka,
+            },
+          };
+        }
+      }
+
+      // The street exists but this house isn't registered (or none was given) →
+      // offer real houses on it, nearest first.
+      const wanted = house ?? 0;
+      const known = await housesOn(city, street, null);
+      known.sort((a, b) => Math.abs(a.house - wanted) - Math.abs(b.house - wanted));
+      if (known.length) return ambiguous(known.map((h) => `${h.street} ${h.house}, ${cityName}`));
+      // Not a street of that city, so the city was probably misread: try the next split.
     }
 
-    const [top, second] = addrs;
-    const dominant =
-      !second || (top.score ?? 0) >= (second.score ?? 0) * 1.5 || top.text === query;
-    if (!dominant) {
-      return {
-        ok: false,
-        reason: "ambiguous",
-        options: addrs.slice(0, 5).map((r) => ({ label: r.text })),
-      };
-    }
-
-    const m = POINT_RE.exec(top.shape!)!;
-    return {
-      ok: true,
-      result: {
-        address: parseAddress(query, top.id, top.text),
-        point: { x: Number(m[1]), y: Number(m[2]) }, // EPSG:3857
-      },
-    };
+    // No city that has this street → offer the cities that do.
+    const { data } = await overFetch("/nadlan/streets", { q: text.slice(0, 80), limit: 20 }, StreetsSchema);
+    return ambiguous(
+      data.map((s) => `${[s.name, number].filter(Boolean).join(" ")}, ${cityLabel(s.settlement_name)}`),
+    );
   },
 };

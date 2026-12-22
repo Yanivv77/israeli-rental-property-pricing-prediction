@@ -26,8 +26,16 @@ export default function HomePage() {
       </section>
 
       <p className="text-muted-foreground text-center text-xs">
-        מקור הנתונים: עסקאות נדל&quot;ן ממשלתיות (govmap / רשות המיסים). תוצאות נשמרות
-        במטמון לפי גוש לזירוז חיפושים חוזרים.
+        מקור הנתונים: עסקאות נדל&quot;ן של רשות המסים, מתוך המאגר הפתוח של{" "}
+        <a
+          href="https://www.over.org.il/projects/deals"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-2"
+        >
+          גרסאות לעם
+        </a>
+        . תוצאות נשמרות במטמון לפי גוש לזירוז חיפושים חוזרים.
       </p>
     </main>
   );

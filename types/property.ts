@@ -27,26 +27,16 @@ export const GushHelkaSchema = z.object({
 });
 export type GushHelka = z.infer<typeof GushHelkaSchema>;
 
-/** A point in Israeli Transverse Mercator (EPSG:2039), meters. */
-export const ItmPointSchema = z.object({
-  x: z.number(), // easting
-  y: z.number(), // northing
-});
-export type ItmPoint = z.infer<typeof ItmPointSchema>;
+/** WGS84 coordinates, degrees. */
+export type GeoPoint = { lat: number; lon: number };
 
-/**
- * Output of geocoding: a point + the parsed address. NB: govmap autocomplete
- * returns coords in **EPSG:3857 (Web Mercator)**, not ITM (verified 2026-06-18,
- * see docs/data-sources.md). We keep them in 3857 — govmap's deals endpoints
- * expect 3857 and we render no map, so no reprojection is needed. gush/helka is
- * NOT resolved here: the `entitiesByPoint` layer is dead (HTTP 400), so the
- * block id comes from the deal rows downstream.
- */
-export const GeoResultSchema = z.object({
-  address: AddressSchema,
-  point: ItmPointSchema, // EPSG:3857 despite the type name (kept for compat)
-});
-export type GeoResult = z.infer<typeof GeoResultSchema>;
+/** Output of geocoding: the parsed address and the registry block it sits in. */
+export type GeoResult = {
+  address: Address;
+  point: GeoPoint;
+  gush: number;
+  helka: number | null;
+};
 
 /** A geocode candidate offered to the user when the address is ambiguous. */
 export type GeoCandidate = { label: string };
@@ -62,13 +52,11 @@ export const DealSchema = z.object({
   id: z.string(), // stable hash of the deal (idempotent upsert key)
   gush: z.number().int(),
   helka: z.number().int().nullable(),
-  polygonId: z.string().nullable(), // govmap building polygon → lets geocode resolve gush from the fridge
   address: z.string().nullable(),
   dealDate: z.date().nullable(),
   amount: z.number().int().nullable(), // ₪
   area: z.number().nullable(), // m²
   rooms: z.number().nullable(),
-  floor: z.number().int().nullable(),
 });
 export type Deal = z.infer<typeof DealSchema>;
 

@@ -3,6 +3,7 @@ import { resolveValuation } from "@/lib/cache/deals-cache";
 import { computeStats } from "@/lib/stats/valuation";
 import { estimateRent, type RentEstimate } from "@/lib/rent/cbs";
 import { generateSummary } from "@/lib/ai/summary";
+import { SourceError } from "@/lib/over/http";
 import {
   SubjectInputSchema,
   type Deal,
@@ -15,8 +16,8 @@ import {
 /**
  * The whole flow, server-side, in one call: geocode → cache-first deals →
  * deterministic stats → Gemini narrative. Called DIRECTLY by the /report
- * Server Component — no internal HTTP hop, no client→gov calls. Every outcome
- * is a typed state so the UI never sees a raw gov/AI error.
+ * Server Component — no internal HTTP hop, no client→source calls. Every outcome
+ * is a typed state so the UI never sees a raw source/AI error.
  */
 export type Report =
   | {
@@ -26,7 +27,7 @@ export type Report =
       rent: RentEstimate;
       deals: Deal[];
       summary: string;
-      source: "cache" | "gov";
+      source: "cache" | "live";
     }
   | { status: "ambiguous"; options: GeoCandidate[] }
   | { status: "no-match" }
@@ -72,15 +73,20 @@ export async function valuate(input: SubjectInput): Promise<Report> {
     let summary: string;
     try {
       summary = await generateSummary(stats, subject, rent);
-    } catch {
+    } catch (err) {
+      console.error("[valuate] narrative failed", err);
       summary = fallbackSummary(stats); // AI down → ship the numbers anyway
     }
 
     return { status: "ok", subject, stats, rent, deals: r.deals, summary, source: r.source };
-  } catch {
+  } catch (err) {
+    console.error("[valuate] failed", err);
     return {
       status: "error",
-      message: "שירותי המידע הממשלתיים אינם זמינים כרגע. נסו שוב מאוחר יותר.",
+      message:
+        err instanceof SourceError
+          ? "מאגר העסקאות אינו זמין כרגע. נסו שוב מאוחר יותר."
+          : "אירעה תקלה במערכת. נסו שוב מאוחר יותר.",
     };
   }
 }

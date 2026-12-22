@@ -48,7 +48,8 @@ export default async function ReportPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const parsed = SubjectInputSchema.safeParse(await searchParams);
+  const params = await searchParams;
+  const parsed = SubjectInputSchema.safeParse(params);
   if (!parsed.success) {
     return (
       <Shell>
@@ -62,12 +63,20 @@ export default async function ReportPage({
   return (
     <Shell>
       <BackLink />
-      <Body report={report} address={parsed.data.address} />
+      <Body report={report} address={parsed.data.address} params={params} />
     </Shell>
   );
 }
 
-function Body({ report, address }: { report: Report; address: string }) {
+function Body({
+  report,
+  address,
+  params,
+}: {
+  report: Report;
+  address: string;
+  params: Record<string, string | string[] | undefined>;
+}) {
   if (report.status === "no-match") {
     return (
       <StateCard
@@ -83,7 +92,7 @@ function Body({ report, address }: { report: Report; address: string }) {
           {report.options.map((o) => (
             <li key={o.label}>
               <Link
-                href={`/report?address=${encodeURIComponent(o.label)}`}
+                href={{ pathname: "/report", query: { ...params, address: o.label } }}
                 className="bg-muted hover:bg-brand-soft hover:text-brand flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors"
               >
                 <MapPin className="size-4 shrink-0" aria-hidden />
@@ -152,6 +161,7 @@ function Result({ report }: { report: Extract<Report, { status: "ok" }> }) {
             <bdi>{subject.address.raw}</bdi>
           </h1>
           <p className="text-muted-foreground mt-0.5 text-sm">
+            {subject.address.city && <>{subject.address.city} · </>}
             גוש <bdi className="nums font-medium">{subject.gushHelka.gush}</bdi>
             {subject.gushHelka.helka != null && (
               <>
@@ -197,7 +207,7 @@ function Result({ report }: { report: Extract<Report, { status: "ok" }> }) {
         <CompsBar data={comps} median={stats.pricePerSqmMedian} subject={subjectPpsqm} />
       </section>
 
-      <CompsTable deals={deals.slice(0, 12)} />
+      <CompsTable deals={deals} />
     </>
   );
 }
@@ -380,7 +390,7 @@ function Stat({
   );
 }
 
-function SourceBadge({ source }: { source: "cache" | "gov" }) {
+function SourceBadge({ source }: { source: "cache" | "live" }) {
   return source === "cache" ? (
     <span className="bg-brand-soft text-brand inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium">
       <Database className="size-3.5" aria-hidden />
@@ -389,18 +399,23 @@ function SourceBadge({ source }: { source: "cache" | "gov" }) {
   ) : (
     <span className="bg-muted text-muted-foreground inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium">
       <RadioTower className="size-3.5" aria-hidden />
-      נתונים טריים
+      ישירות מהמאגר
     </span>
   );
 }
 
 function CompsTable({ deals }: { deals: Extract<Report, { status: "ok" }>["deals"] }) {
+  const latest = deals.reduce<Date | null>(
+    (max, d) => (d.dealDate && (!max || d.dealDate > max) ? d.dealDate : max),
+    null,
+  );
   return (
     <section className="bg-card reveal overflow-hidden rounded-2xl border">
       <div className="border-b p-6 pb-4">
         <h2 className="font-semibold">עסקאות אחרונות בגוש</h2>
         <p className="text-muted-foreground mt-1 text-xs">
-          דירות מגורים בלבד · אינן מותאמות לגיל או למצב המבנה
+          דירות מגורים בלבד · אינן מותאמות לגיל או למצב המבנה · העסקה האחרונה במאגר לגוש זה:{" "}
+          <bdi>{heDate(latest)}</bdi>
         </p>
       </div>
       <div className="overflow-x-auto">
@@ -413,7 +428,7 @@ function CompsTable({ deals }: { deals: Extract<Report, { status: "ok" }>["deals
             </tr>
           </thead>
           <tbody>
-            {deals.map((d) => (
+            {deals.slice(0, 12).map((d) => (
               <tr key={d.id} className="border-t">
                 <td className="nums p-3 whitespace-nowrap"><bdi>{heDate(d.dealDate)}</bdi></td>
                 <td className="p-3"><bdi>{d.address ?? "—"}</bdi></td>
