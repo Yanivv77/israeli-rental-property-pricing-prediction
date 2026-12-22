@@ -45,6 +45,12 @@ apart and retries only `429`, `5xx` and network errors.
   "יפו 26" in Jerusalem returns a parcel in Rahat. The geocoder keeps such an address only
   within 300 m of another house on the street. On 18 streets checked, the real ones were
   within 80 m and the misplaced ones over 1 km away.
+- **A border street is split between cities.** עמישב 39 is listed in Givatayim and 40, across
+  the road, only in Tel Aviv. When a house is missing from the typed city, the geocoder
+  searches 300 m around the nearest number on that street (`lat`, `lon`, `radius_m`), and
+  keeps the typed city as the label. That can change the rent average, not the value.
+  The radius is measured from the parcel, so it also finds דרך השלום 147, whose own point is
+  1.7 km off but whose parcel is the one 145 stands on.
 - **Not published:** floor and exact address. Addresses come from a crosswalk and some
   parcels have none.
 
