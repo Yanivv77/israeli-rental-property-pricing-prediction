@@ -116,10 +116,18 @@ function toDeal(r: RawDeal): Deal {
   };
 }
 
+/**
+ * First day of the sales window, at midnight UTC like the sale dates. The source
+ * query and the cache read share it, so a block yields the same sales from both.
+ */
+export function windowStart(yearsBack: number): Date {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear() - yearsBack, now.getUTCMonth(), now.getUTCDate()));
+}
+
 export const taxAuthorityDeals: DealsProvider = {
   async fetchDeals(gush, yearsBack) {
-    const from = new Date();
-    from.setFullYear(from.getFullYear() - yearsBack);
+    const from = windowStart(yearsBack);
 
     const rows: unknown[] = [];
     for (let page = 0; page < MAX_PAGES; page++) {

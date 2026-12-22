@@ -2,7 +2,7 @@ import "server-only";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { overGeocoder } from "@/lib/geo/provider";
-import { taxAuthorityDeals } from "@/lib/deals/provider";
+import { taxAuthorityDeals, windowStart } from "@/lib/deals/provider";
 import type { Address, Deal, GeoCandidate, GeocodeOutcome } from "@/types/property";
 
 /**
@@ -71,11 +71,10 @@ async function lastSync(gush: number): Promise<Date | null> {
 }
 
 async function cachedDeals(gush: number, yearsBack: number): Promise<Deal[]> {
-  const cutoff = new Date(Date.now() - yearsBack * 365.25 * 86_400_000);
   const rows = await getDb()
     .select()
     .from(deals)
-    .where(and(eq(deals.gush, gush), gte(deals.dealDate, cutoff)))
+    .where(and(eq(deals.gush, gush), gte(deals.dealDate, windowStart(yearsBack))))
     .orderBy(desc(deals.dealDate));
   return rows.map(rowToDeal);
 }
