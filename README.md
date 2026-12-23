@@ -7,9 +7,9 @@ Postgres, and Gemini.
 
 **Live demo:** https://israeli-rental-property-pricing-pre.vercel.app
 
-<a href="docs/video/how-it-works.webp"><img src="docs/video/how-it-works.webp" width="820" alt="Animation: an address is typed, the site's logo opens into a dark city block where 117 sales light up, 27 similar ones stay lit and fly into a chart, their median is ₪68,056 per m², and 80 × ₪68,056 × 1.08 becomes ₪5,880,038 on the finished report" /></a>
+<a href="docs/video/how-it-works.webp"><img src="docs/video/how-it-works.webp" width="820" alt="Animation: an address is typed, the site's logo opens into a dark city block where 117 sales light up, 27 similar ones stay lit and fly into a chart, their median is ₪68,056 per m², and 80 × ₪68,056 × 1.08 gives the estimated value, ₪5,880,038, on the finished report (Hebrew)" /></a>
 
-The whole valuation in 19 seconds. The sales, figures and Gemini text come from a real report. The screens
+The whole valuation in 21 seconds, in Hebrew like the site. The sales, figures and Gemini text come from a real report. The screens
 are redrawn with [Stageshow](https://github.com/benjitaylor/skills/tree/main/stageshow), and the map is a
 drawing, not the real block.
 
