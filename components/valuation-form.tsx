@@ -66,7 +66,7 @@ export function ValuationForm() {
         </div>
       </div>
 
-      <fieldset className="grid grid-cols-2 gap-4 sm:grid-cols-[1fr_1fr_1fr_1.35fr] sm:gap-3">
+      <fieldset className="grid grid-cols-2 gap-4 sm:gap-x-3 sm:gap-y-2.5 short:grid-cols-[1fr_1fr_1fr_1.35fr]">
         <legend className="text-muted-foreground mb-4 text-sm leading-relaxed sm:mb-2 sm:text-xs sm:leading-relaxed">
           פרטי הנכס (לא חובה). השווי מחושב לפי שטח, חדרים ומצב. בלי שטח תקבלו שווי לנכס בגודל
           אופייני לגוש. מחיר מבוקש נחוץ רק להשוואה. קומה, חניה ומעלית מופיעות רק בהסבר.
@@ -90,8 +90,8 @@ export function ValuationForm() {
         ))}
       </fieldset>
 
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-3">
-        <div className="flex flex-col gap-2 sm:min-w-0 sm:flex-1 sm:gap-1.5">
+      <div className="flex flex-col gap-6 sm:gap-3 short:flex-row short:items-end">
+        <div className="flex flex-col gap-2 sm:gap-1.5 short:min-w-0 short:flex-1">
           <label htmlFor="condition" className="text-sm font-medium">
             מצב הנכס (מתאים את ההערכה)
           </label>
@@ -116,7 +116,7 @@ export function ValuationForm() {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-3 sm:shrink-0 sm:gap-2.5">
+        <div className="flex flex-wrap gap-3 sm:grid sm:grid-cols-2 short:flex short:shrink-0">
           {[
             { name: "parking", label: "חניה" },
             { name: "elevator", label: "מעלית" },
