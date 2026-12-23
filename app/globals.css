@@ -136,7 +136,28 @@
   background-color: currentColor;
   mask-image: url("/parcel-map.svg"), var(--map-fade, linear-gradient(#000, #000));
   mask-position: center;
+  mask-size: var(--map-tile, 1583px), auto, auto;
   mask-composite: intersect, add;
+}
+
+/* Fits a page to the screen: from tablets up, everything inside sized with the
+   spacing, text, container and radius scales grows with the viewport, as if the
+   page were always 640px tall. Text grows a little slower than space. */
+@utility fit-screen {
+  @media (width >= 40rem) {
+    --u: max(0.84px, min(100dvh / 640, 100vw / 760)); /* one design pixel */
+    --t: calc(0.9 * var(--u) + 0.1px);
+    --spacing: calc(4 * var(--u));
+    --text-xs: max(0.72rem, 12 * var(--t));
+    --text-sm: max(0.8125rem, 14 * var(--t));
+    --text-base: max(0.875rem, 16 * var(--t));
+    --text-4xl: calc(36 * var(--t));
+    --container-2xl: calc(672 * var(--u));
+    --radius: calc(10 * var(--u));
+    --radius-lg: var(--radius);
+    --radius-2xl: calc(16 * var(--u));
+    --map-tile: calc(1583 * var(--u)); /* keeps the middle parcel under the mark */
+  }
 }
 
 /* Keeps text on the map readable: a soft patch of paper behind it. Needs an
@@ -150,7 +171,7 @@
     z-index: -10;
     border-radius: 3rem;
     background-color: var(--background);
-    filter: blur(20px);
+    filter: blur(calc(var(--spacing) * 5));
   }
 }
 
