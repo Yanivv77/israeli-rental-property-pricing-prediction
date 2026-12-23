@@ -2,8 +2,6 @@
 
 /* Wide but short windows, such as a small laptop or 150% display scaling. */
 @custom-variant short (@media (width >= 40rem) and (height < 45rem));
-/* Landscape windows with room for the map on both sides of the content. */
-@custom-variant wide (@media (width >= 40rem) and (aspect-ratio >= 6/5));
 
 /* Tailwind v4 is CSS-first — no tailwind.config.js. Tokens below feed the
    shadcn/ui primitives (neutral base color). */
@@ -141,7 +139,7 @@
   height: 900px;
   translate: -50% -50%;
   background-color: currentColor;
-  mask-image: var(--map-image, url("/parcel-map.svg")), var(--map-fade, linear-gradient(#000, #000));
+  mask-image: url("/parcel-map.svg"), var(--map-fade, linear-gradient(#000, #000));
   mask-position: center;
   mask-size: var(--map-tile, 1583px), auto, auto;
   mask-composite: intersect, add;
@@ -149,14 +147,14 @@
 
 /* Fits a page to the screen: from tablets up, everything inside sized with the
    spacing, text, container and radius scales grows with the viewport, as if the
-   page were always 780px tall (640px on short windows, where the form lies
+   page were always 792px tall (648px on short windows, where the form lies
    flatter). Text grows a little slower than space. */
 @utility fit-screen {
   @media (width >= 40rem) {
-    --u: max(0.84px, min(100dvh / var(--fit-height, 780), 100vw / 640)); /* one design pixel */
+    --u: max(0.84px, min(100dvh / var(--fit-height, 792), 100vw / 640)); /* one design pixel */
     --t: calc(0.9 * var(--u) + 0.1px);
     --spacing: calc(4 * var(--u));
-    --text-xs: max(0.72rem, 12 * var(--t));
+    --text-xs: max(0.75rem, 13 * var(--t));
     --text-sm: max(0.8125rem, 14 * var(--t));
     --text-base: max(0.875rem, 16 * var(--t));
     --text-4xl: calc(36 * var(--t));

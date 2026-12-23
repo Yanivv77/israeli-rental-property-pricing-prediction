@@ -67,7 +67,7 @@ export function ValuationForm() {
       </div>
 
       <fieldset className="grid grid-cols-2 gap-4 sm:gap-x-3 sm:gap-y-2.5 short:grid-cols-[1fr_1fr_1fr_1.35fr]">
-        <legend className="text-muted-foreground mb-4 text-sm leading-relaxed sm:mb-2 sm:text-xs sm:leading-relaxed">
+        <legend className="text-foreground/80 mb-4 text-sm leading-relaxed sm:mb-2 sm:text-xs sm:leading-relaxed">
           פרטי הנכס (לא חובה). השווי מחושב לפי שטח, חדרים ומצב. בלי שטח תקבלו שווי לנכס בגודל
           אופייני לגוש. מחיר מבוקש נחוץ רק להשוואה. קומה, חניה ומעלית מופיעות רק בהסבר.
         </legend>

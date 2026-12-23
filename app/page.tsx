@@ -9,17 +9,17 @@ import { ValuationForm } from "@/components/valuation-form";
  */
 export default function HomePage() {
   return (
-    <main className="fit-screen relative isolate flex min-h-dvh w-full flex-col justify-center gap-10 overflow-clip px-6 py-12 sm:h-dvh sm:min-h-[540px] sm:justify-evenly sm:gap-3 sm:py-3 short:[--fit-height:640]">
-      <header className="clearing wide:before:hidden mx-auto flex w-full max-w-xl flex-col items-center gap-4 text-center [--clearing-inset:4.75rem_-0.5rem_-0.5rem] sm:max-w-lg short:max-w-2xl sm:gap-1.5 sm:[--clearing-inset:calc(var(--spacing)*14)_0_0]">
+    <main className="fit-screen relative isolate flex min-h-dvh w-full flex-col justify-center gap-10 overflow-clip px-6 py-12 sm:h-dvh sm:min-h-[540px] sm:justify-evenly sm:gap-3 sm:py-3 short:[--fit-height:648]">
+      <header className="clearing mx-auto flex w-full max-w-xl flex-col items-center gap-4 text-center [--clearing-inset:4.75rem_-0.5rem_-0.5rem] sm:max-w-lg short:max-w-2xl sm:gap-1.5 sm:[--clearing-inset:calc(var(--spacing)*13)_calc(var(--spacing)*-3)_calc(var(--spacing)*-3)]">
         <Parcel
           icon={Building2}
-          className="text-brand mb-2 sm:mb-1 wide:[&>span]:rotate-0"
-          mapClassName="-z-20 h-[300lvh] w-screen opacity-40 wide:opacity-55 wide:[--map-fade:initial] wide:[--map-image:url(/parcel-map-open.svg)] wide:[--map-tile:calc(var(--u)*3166)] wide:short:[--map-tile:calc(var(--u)*3860)] [--map-fade:linear-gradient(to_right,#000,rgb(0_0_0/0.25)_calc(50%-var(--spacing)*85),rgb(0_0_0/0.25)_calc(50%+var(--spacing)*85),#000),radial-gradient(circle_calc(var(--spacing)*30),#000,transparent)]"
+          className="text-brand mb-2 sm:mb-1"
+          mapClassName="-z-20 h-[300lvh] w-screen opacity-50 [--map-fade:linear-gradient(to_right,#000,rgb(0_0_0/0.45)_calc(50%-var(--spacing)*75),rgb(0_0_0/0.45)_calc(50%+var(--spacing)*75),#000),radial-gradient(circle_calc(var(--spacing)*45),#000,transparent)]"
         />
         <h1 className="text-4xl leading-tight font-semibold text-balance sm:leading-[1.15]">
           הערכת שווי נכס
         </h1>
-        <p className="text-muted-foreground max-w-md leading-relaxed text-balance sm:w-108 sm:max-w-none sm:text-base sm:leading-snug">
+        <p className="text-foreground/80 max-w-md leading-relaxed text-balance sm:w-108 sm:max-w-none sm:text-base sm:leading-snug">
           הערכה לפי מכירות אמיתיות באותו גוש. קוד מחשב את המספרים, וה-AI רק מסביר אותם
           בעברית.
         </p>
@@ -32,7 +32,7 @@ export default function HomePage() {
         <ValuationForm />
       </section>
 
-      <p className="text-muted-foreground clearing wide:before:hidden mx-auto max-w-xl [--clearing-inset:-0.25rem_0] text-center text-xs leading-relaxed text-pretty sm:max-w-lg short:max-w-2xl">
+      <p className="text-foreground/80 clearing mx-auto max-w-xl [--clearing-inset:calc(var(--spacing)*-2)] text-center text-xs leading-relaxed text-pretty sm:max-w-lg short:max-w-2xl">
         מקור הנתונים: עסקאות נדל&quot;ן של רשות המסים, מתוך המאגר הפתוח של{" "}
         <a
           href="https://www.over.org.il/projects/deals"
