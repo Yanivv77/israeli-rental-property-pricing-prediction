@@ -13,8 +13,8 @@ export default function HomePage() {
       <header className="clearing wide:before:hidden mx-auto flex w-full max-w-xl flex-col items-center gap-4 text-center [--clearing-inset:4.75rem_-0.5rem_-0.5rem] sm:max-w-lg short:max-w-2xl sm:gap-1.5 sm:[--clearing-inset:calc(var(--spacing)*14)_0_0]">
         <Parcel
           icon={Building2}
-          className="text-brand mb-2 sm:mb-1"
-          mapClassName="-z-20 h-[300lvh] w-screen opacity-40 wide:opacity-55 wide:[--map-fade:initial] wide:[--map-image:url(/parcel-map-open.svg)] [--map-fade:linear-gradient(to_right,#000,rgb(0_0_0/0.25)_calc(50%-var(--spacing)*85),rgb(0_0_0/0.25)_calc(50%+var(--spacing)*85),#000),radial-gradient(circle_calc(var(--spacing)*30),#000,transparent)]"
+          className="text-brand mb-2 sm:mb-1 wide:[&>span]:rotate-0"
+          mapClassName="-z-20 h-[300lvh] w-screen opacity-40 wide:opacity-55 wide:[--map-fade:initial] wide:[--map-image:url(/parcel-map-open.svg)] wide:[--map-tile:calc(var(--u)*3166)] [--map-fade:linear-gradient(to_right,#000,rgb(0_0_0/0.25)_calc(50%-var(--spacing)*85),rgb(0_0_0/0.25)_calc(50%+var(--spacing)*85),#000),radial-gradient(circle_calc(var(--spacing)*30),#000,transparent)]"
         />
         <h1 className="text-4xl leading-tight font-semibold text-balance sm:leading-[1.15]">
           הערכת שווי נכס
