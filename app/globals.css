@@ -125,7 +125,8 @@
 }
 
 /* The parcel drawing, inked in the current text color. It is centered on its own
-   middle parcel; `--map-fade` says where it dissolves. */
+   middle parcel and repeats seamlessly, so it can be any size; `--map-fade` says
+   where it dissolves. */
 @utility parcel-map {
   inset-block-start: 50%;
   left: 50%;
@@ -134,7 +135,23 @@
   translate: -50% -50%;
   background-color: currentColor;
   mask-image: url("/parcel-map.svg"), var(--map-fade, linear-gradient(#000, #000));
-  mask-composite: intersect;
+  mask-position: center;
+  mask-composite: intersect, add;
+}
+
+/* Keeps text on the map readable: a soft patch of paper behind it. Needs an
+   `isolate` ancestor that holds the map at a lower z-index than -10. */
+@utility clearing {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: var(--clearing-inset, 0);
+    z-index: -10;
+    border-radius: 3rem;
+    background-color: var(--background);
+    filter: blur(20px);
+  }
 }
 
 @layer base {
