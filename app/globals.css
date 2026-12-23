@@ -2,6 +2,8 @@
 
 /* Wide but short windows, such as a small laptop or 150% display scaling. */
 @custom-variant short (@media (width >= 40rem) and (height < 45rem));
+/* Landscape windows with room for the map on both sides of the content. */
+@custom-variant wide (@media (width >= 40rem) and (aspect-ratio >= 6/5));
 
 /* Tailwind v4 is CSS-first — no tailwind.config.js. Tokens below feed the
    shadcn/ui primitives (neutral base color). */
@@ -139,7 +141,7 @@
   height: 900px;
   translate: -50% -50%;
   background-color: currentColor;
-  mask-image: url("/parcel-map.svg"), var(--map-fade, linear-gradient(#000, #000));
+  mask-image: var(--map-image, url("/parcel-map.svg")), var(--map-fade, linear-gradient(#000, #000));
   mask-position: center;
   mask-size: var(--map-tile, 1583px), auto, auto;
   mask-composite: intersect, add;
@@ -159,7 +161,7 @@
     --text-base: max(0.875rem, 16 * var(--t));
     --text-4xl: calc(36 * var(--t));
     --container-lg: calc(480 * var(--u));
-    --container-2xl: calc(640 * var(--u));
+    --container-2xl: calc(600 * var(--u));
     --radius: calc(10 * var(--u));
     --radius-lg: var(--radius);
     --radius-2xl: calc(16 * var(--u));
