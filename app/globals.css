@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Wide but short windows, such as a small laptop or 150% display scaling. */
+@custom-variant short (@media (width >= 40rem) and (height < 45rem));
+
 /* Tailwind v4 is CSS-first — no tailwind.config.js. Tokens below feed the
    shadcn/ui primitives (neutral base color). */
 @theme inline {
@@ -60,7 +63,8 @@
   --success: oklch(0.5 0.11 160); /* green: at/under fair value */
   --warning: oklch(0.57 0.14 50); /* orange: above fair value */
   --border: oklch(0.915 0.005 200);
-  --input: oklch(0.84 0.012 195);
+  --input: oklch(0.76 0.018 195);
+  --field: oklch(1 0 0);
   --ring: oklch(0.49 0.08 185);
 
   --brand: oklch(0.49 0.08 185); /* trust teal */
@@ -93,6 +97,7 @@
   --warning: oklch(0.83 0.12 70);
   --border: oklch(1 0 0 / 14%);
   --input: oklch(1 0 0 / 28%);
+  --field: var(--background);
   --ring: oklch(0.83 0.09 185);
 
   --brand: oklch(0.83 0.09 185);
@@ -104,7 +109,7 @@
 @utility field {
   border: 1px solid var(--input);
   border-radius: var(--radius-lg);
-  background-color: var(--background);
+  background-color: var(--field);
   outline: none;
   transition:
     border-color 150ms var(--ease-ui),
@@ -125,7 +130,8 @@
 }
 
 /* The parcel drawing, inked in the current text color. It is centered on its own
-   middle parcel; `--map-fade` says where it dissolves. */
+   middle parcel and repeats seamlessly, so it can be any size; `--map-fade` says
+   where it dissolves. */
 @utility parcel-map {
   inset-block-start: 50%;
   left: 50%;
@@ -134,7 +140,46 @@
   translate: -50% -50%;
   background-color: currentColor;
   mask-image: url("/parcel-map.svg"), var(--map-fade, linear-gradient(#000, #000));
-  mask-composite: intersect;
+  mask-position: center;
+  mask-size: var(--map-tile, 1583px), auto, auto;
+  mask-composite: intersect, add;
+}
+
+/* Fits a page to the screen: from tablets up, everything inside sized with the
+   spacing, text, container and radius scales grows with the viewport, as if the
+   page were always 792px tall (648px on short windows, where the form lies
+   flatter). Text grows a little slower than space. */
+@utility fit-screen {
+  @media (width >= 40rem) {
+    --u: max(0.84px, min(100dvh / var(--fit-height, 792), 100vw / 640)); /* one design pixel */
+    --t: calc(0.9 * var(--u) + 0.1px);
+    --spacing: calc(4 * var(--u));
+    --text-xs: max(0.75rem, 13 * var(--t));
+    --text-sm: max(0.8125rem, 14 * var(--t));
+    --text-base: max(0.875rem, 16 * var(--t));
+    --text-4xl: calc(36 * var(--t));
+    --container-lg: calc(480 * var(--u));
+    --container-2xl: calc(600 * var(--u));
+    --radius: calc(10 * var(--u));
+    --radius-lg: var(--radius);
+    --radius-2xl: calc(16 * var(--u));
+    --map-tile: calc(1583 * var(--u)); /* keeps the middle parcel under the mark */
+  }
+}
+
+/* Keeps text on the map readable: a soft patch of paper behind it. Needs an
+   `isolate` ancestor that holds the map at a lower z-index than -10. */
+@utility clearing {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: var(--clearing-inset, 0);
+    z-index: -10;
+    border-radius: 3rem;
+    background-color: var(--background);
+    filter: blur(calc(var(--spacing) * 5));
+  }
 }
 
 @layer base {
