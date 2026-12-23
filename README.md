@@ -7,7 +7,11 @@ Postgres, and Gemini.
 
 **Live demo:** https://israeli-rental-property-pricing-pre.vercel.app
 
-<img src="docs/screenshots/home.png" width="760" alt="Address + property input form (RTL Hebrew)" />
+<a href="docs/video/how-it-works.webp"><img src="docs/video/how-it-works.webp" width="820" alt="Animation: an address is typed, the site's logo opens into a dark city block where 117 sales light up, 27 similar ones stay lit and fly into a chart, their median is ₪68,056 per m², and 80 × ₪68,056 × 1.08 becomes ₪5,880,038 on the finished report" /></a>
+
+The whole valuation in 19 seconds. The sales, figures and Gemini text come from a real report. The screens
+are redrawn with [Stageshow](https://github.com/benjitaylor/skills/tree/main/stageshow), and the map is a
+drawing, not the real block.
 
 > **The principle the whole app is built around:** code does all the *numbers*; the
 > LLM does only the *words*. Every figure on screen is computed deterministically
@@ -39,10 +43,9 @@ The report shows its work, so a reader can check it:
 
 ## How it works
 
-<a href="docs/video/how-it-works.webp"><img src="docs/video/how-it-works.webp" width="820" alt="Animation: an address is typed, the block's 117 sales appear, 27 similar ones stay, their median is ₪68,056 per m², and 80 × ₪68,056 × 1.08 gives ₪5,880,038, which Gemini then puts into words" /></a>
+It starts with an address. Everything else on the form is optional.
 
-An illustration of the real flow, 19 seconds long. The sales, figures and Gemini text come from an actual
-report. The screens are redrawn and simplified with [Stageshow](https://github.com/benjitaylor/skills/tree/main/stageshow).
+<img src="docs/screenshots/home.png" width="760" alt="Home page: the address and property form over a map of land parcels (Hebrew, right to left)" />
 
 ```
 address
