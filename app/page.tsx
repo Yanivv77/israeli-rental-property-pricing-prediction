@@ -14,7 +14,7 @@ export default function HomePage() {
         <Parcel
           icon={Building2}
           className="text-brand mb-2 sm:mb-1 wide:[&>span]:rotate-0"
-          mapClassName="-z-20 h-[300lvh] w-screen opacity-40 wide:opacity-55 wide:[--map-fade:initial] wide:[--map-image:url(/parcel-map-open.svg)] wide:[--map-tile:calc(var(--u)*3166)] [--map-fade:linear-gradient(to_right,#000,rgb(0_0_0/0.25)_calc(50%-var(--spacing)*85),rgb(0_0_0/0.25)_calc(50%+var(--spacing)*85),#000),radial-gradient(circle_calc(var(--spacing)*30),#000,transparent)]"
+          mapClassName="-z-20 h-[300lvh] w-screen opacity-40 wide:opacity-55 wide:[--map-fade:initial] wide:[--map-image:url(/parcel-map-open.svg)] wide:[--map-tile:calc(var(--u)*3168)] wide:short:[--map-tile:calc(var(--u)*3860)] [--map-fade:linear-gradient(to_right,#000,rgb(0_0_0/0.25)_calc(50%-var(--spacing)*85),rgb(0_0_0/0.25)_calc(50%+var(--spacing)*85),#000),radial-gradient(circle_calc(var(--spacing)*30),#000,transparent)]"
         />
         <h1 className="text-4xl leading-tight font-semibold text-balance sm:leading-[1.15]">
           הערכת שווי נכס
